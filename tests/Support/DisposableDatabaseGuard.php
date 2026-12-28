@@ -35,6 +35,8 @@ final readonly class DisposableDatabaseGuard
         $env = getenv();
 
         return new self($env, function (string $host) use ($env): ?array {
+            ini_set('mysqlnd.net_read_timeout', '2');
+
             try {
                 $pdo = new PDO(
                     "mysql:host={$host};dbname={$env['DB_DATABASE']}",
@@ -43,9 +45,9 @@ final readonly class DisposableDatabaseGuard
                     [PDO::ATTR_TIMEOUT => 2],
                 );
             } catch (PDOException $e) {
-                // Only "cannot connect" counts as unreachable. Anything else,
-                // such as denied access, is a reason to stop.
-                return $e->getCode() === 2002 ? null : throw new UnsafeDatabase("{$host}: {$e->getMessage()}");
+                // Only "cannot connect" (2002) and "never answered" (2006) count
+                // as unreachable. Denied access, for example, is a reason to stop.
+                return in_array($e->getCode(), [2002, 2006], true) ? null : throw new UnsafeDatabase("{$host}: {$e->getMessage()}");
             }
 
             try {

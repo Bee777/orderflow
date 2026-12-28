@@ -4,6 +4,7 @@ namespace App\Reads;
 
 use App\Enums\Consistency;
 use Closure;
+use Illuminate\Container\Attributes\Config;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Log;
  * to the primary and the result says so. Any other error is a real error and
  * is not hidden by a fallback.
  */
-final class ReadRouter
+final readonly class ReadRouter
 {
     /** Client and server codes that mean "this server cannot be reached". */
     private const UNREACHABLE = [
@@ -23,6 +24,10 @@ final class ReadRouter
         2013, // connection lost during the query
         1053, // server shutdown in progress
     ];
+
+    public function __construct(
+        #[Config('orderflow.replica_timeout_seconds')] private int $replicaTimeout,
+    ) {}
 
     /**
      * @template T
@@ -34,7 +39,7 @@ final class ReadRouter
     {
         if ($consistency === Consistency::Eventual) {
             try {
-                return new ReadResult($query('replica'), $consistency, fromReplica: true);
+                return new ReadResult($this->queryReplica($query), $consistency, fromReplica: true);
             } catch (QueryException $e) {
                 if (! $this->isUnreachable($e)) {
                     throw $e;
@@ -45,6 +50,27 @@ final class ReadRouter
         }
 
         return new ReadResult($query('primary'), $consistency, fromReplica: false);
+    }
+
+    /**
+     * A frozen server accepts the connection and then never answers, which a
+     * connect timeout does not catch. PHP reads this setting when it connects,
+     * so it applies to the replica and not to the open primary connection.
+     *
+     * @template T
+     *
+     * @param  Closure(string): T  $query
+     * @return T
+     */
+    private function queryReplica(Closure $query): mixed
+    {
+        $default = ini_set('mysqlnd.net_read_timeout', (string) $this->replicaTimeout);
+
+        try {
+            return $query('replica');
+        } finally {
+            ini_set('mysqlnd.net_read_timeout', (string) $default);
+        }
     }
 
     private function isUnreachable(QueryException $e): bool
