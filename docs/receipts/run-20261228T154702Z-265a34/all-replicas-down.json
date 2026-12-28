@@ -1,0 +1,75 @@
+{
+    "trace_id": "run-20261228T154702Z-265a34.test-writes-work-and-eventual-reads-fall-back-to-the-primary-op.9dc97bae",
+    "recorded_at": "2026-12-28T15:47:46+00:00",
+    "create": 201,
+    "list": {
+        "data": [
+            {
+                "id": "01MAYNC70MDB0W7EMMB2K1B6XE",
+                "status": "pending",
+                "total_cents": 2000,
+                "items": [
+                    {
+                        "product_id": 1972,
+                        "quantity": 2,
+                        "unit_price_cents": 1000
+                    }
+                ],
+                "created_at": "2026-12-28T15:47:46Z",
+                "confirmed_at": null,
+                "cancelled_at": null
+            }
+        ],
+        "meta": {
+            "consistency": "eventual",
+            "source": "primary",
+            "may_be_stale": false,
+            "next_cursor": null
+        }
+    },
+    "cancel": 200,
+    "database": {
+        "stock": {
+            "1972": 5
+        },
+        "orders": {
+            "cancelled": 1
+        },
+        "order_items": 1,
+        "units_reserved": 2,
+        "units_released": 2,
+        "idempotency_keys": 1
+    },
+    "responses": [
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNC70MDB0W7EMMB2K1B6XE",
+            "replayed": "false",
+            "transactions": 1,
+            "served_by": "db-primary=8",
+            "started_ms": 0,
+            "finished_ms": 9.8
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=3",
+            "started_ms": 10.1,
+            "finished_ms": 35.2
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": "01MAYNC70MDB0W7EMMB2K1B6XE",
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=7",
+            "started_ms": 35.4,
+            "finished_ms": 46.3
+        }
+    ]
+}

@@ -1,0 +1,237 @@
+{
+    "trace_id": "negative-20261228T154752Z-f47749.test-20-simultaneous-cancellations-restore-stock-once.61da0abb",
+    "recorded_at": "2026-12-28T15:48:10+00:00",
+    "blocked_at_release": 20,
+    "outcomes": {
+        "200": 1,
+        "500 internal_error": 19
+    },
+    "database_before": {
+        "stock": {
+            "2019": 3,
+            "2020": 2
+        },
+        "orders": {
+            "pending": 1
+        },
+        "order_items": 2,
+        "units_reserved": 5,
+        "units_released": 0,
+        "idempotency_keys": 1
+    },
+    "database_after": {
+        "stock": {
+            "2019": 5,
+            "2020": 5
+        },
+        "orders": {
+            "cancelled": 1
+        },
+        "order_items": 2,
+        "units_reserved": 5,
+        "units_released": 5,
+        "idempotency_keys": 1
+    },
+    "responses": [
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 479.3
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": "01MAYNCXFGDM80ETQAE1P0KBCM",
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=9",
+            "started_ms": 0,
+            "finished_ms": 472.4
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 479
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 478.9
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 484.1
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 489.6
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 505
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 487.8
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 485.9
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 482.3
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 492.4
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 495.5
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 501.7
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 500.2
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 493.9
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 503.4
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 491
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 480.6
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 497.2
+        },
+        {
+            "status": 500,
+            "error": "internal_error",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=6",
+            "started_ms": 0,
+            "finished_ms": 498.7
+        }
+    ]
+}

@@ -212,27 +212,27 @@ never waited is an error. That makes the overlap a fact, not a matter of luck.
 
 ### Results
 
-Final run `run-20261228T153306Z-4526d4` on commit `1d98800`: 124 tests passed,
+Final run `run-20261228T154702Z-265a34` on commit `f198db2`: 124 tests passed,
 as did Pint, PHPStan and the four guard checks. Each scenario's JSON receipt in
 [docs/receipts](docs/receipts) holds its own trace ID, which is also stored on
 the orders and stock movements it created.
 
 | Scenario | HTTP responses | Database afterwards | Trace ID ends in |
 | --- | --- | --- | --- |
-| 20 requests for 5 units, all blocked first | 5 x `201`, 15 x `409` | stock 0, 5 orders | `cd27a5fd` |
-| The same, free running | 5 x `201`, 15 x `409` | stock 0, 5 orders | `f4b6ed24` |
-| 20 identical requests, one key | 20 x `201`, one body | 1 order, 1 deduction | `f31dbe12` |
-| Two payloads racing for one key | 10 x `201`, 10 x `422` | 1 order, for the payload that got `201` | `5fea4ace` |
-| 20 different products, one key | 1 x `201`, 19 x `422` | 1 order | `612d8a1d` |
-| 20 identical requests that cannot be fulfilled | 20 x `409` | nothing written, 0 deadlocks | `f59d1eef` |
-| 20 cancels of one order | 1 x `200`, 19 x `409` | stock restored once | `f43aefee` |
-| 10 confirms against 10 cancels, 10 rounds | 1 x `200`, 19 x `409` per round | 3 confirmed, 7 cancelled, always as the `200` said | `69decf50` |
-| 10 creates against 10 cancels, same products | 10 x `201`, 10 x `200` | 0 deadlocks, stock adds up | `71a390af` |
-| Products listed in opposite order | 20 x `201` | 0 deadlocks | `514c91a0` |
-| Forced deadlock | `201` on the second attempt | 1 order | `c20cad4e` |
-| Lock never released | `503` after 5 attempts | nothing written | `60f1dd46` |
-| Replication paused | strong read finds the order, replica reads do not | replicas identical after resuming | `ec3d39c4` |
-| Both replicas frozen | writes in 16 ms, reads from the primary in 4 s | | `c8e034c4` |
+| 20 requests for 5 units, all blocked first | 5 x `201`, 15 x `409` | stock 0, 5 orders | `4cdf7648` |
+| The same, free running | 5 x `201`, 15 x `409` | stock 0, 5 orders | `9a1afdb9` |
+| 20 identical requests, one key | 20 x `201`, one body | 1 order, 1 deduction | `2ad034f4` |
+| Two payloads racing for one key | 10 x `201`, 10 x `422` | 1 order, for the payload that got `201` | `bc2c5d5d` |
+| 20 different products, one key | 1 x `201`, 19 x `422` | 1 order | `ec0242bb` |
+| 20 identical requests that cannot be fulfilled | 20 x `409` | nothing written, 0 deadlocks | `8bcde477` |
+| 20 cancels of one order | 1 x `200`, 19 x `409` | stock restored once | `87309ad3` |
+| 10 confirms against 10 cancels, 10 rounds | 1 x `200`, 19 x `409` per round | 4 confirmed, 6 cancelled, always as the `200` said | `b97be2e7` |
+| 10 creates against 10 cancels, same products | 10 x `201`, 10 x `200` | 0 deadlocks, stock adds up | `37867f8d` |
+| Products listed in opposite order | 20 x `201` | 0 deadlocks | `158f1916` |
+| Forced deadlock | `201` on the second attempt | 1 order | `d9209b4f` |
+| Lock never released | `503` after 5 attempts | nothing written | `b445ea0e` |
+| Replication paused | strong read finds the order, replica reads do not | replicas identical after resuming | `5a2bab2e` |
+| Both replicas frozen | writes in 10 ms, reads from the primary in 4 s | | `845a4850` |
 
 **Negative controls.** A race test is only worth something if it can fail. Each
 control removes one safeguard and reruns the matching test, which must then fail

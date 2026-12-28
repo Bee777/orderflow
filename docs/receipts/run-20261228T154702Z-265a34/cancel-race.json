@@ -1,0 +1,237 @@
+{
+    "trace_id": "run-20261228T154702Z-265a34.test-20-simultaneous-cancellations-restore-stock-once.87309ad3",
+    "recorded_at": "2026-12-28T15:47:29+00:00",
+    "blocked_at_release": 20,
+    "outcomes": {
+        "200": 1,
+        "409 invalid_transition": 19
+    },
+    "database_before": {
+        "stock": {
+            "1945": 3,
+            "1946": 2
+        },
+        "orders": {
+            "pending": 1
+        },
+        "order_items": 2,
+        "units_reserved": 5,
+        "units_released": 0,
+        "idempotency_keys": 1
+    },
+    "database_after": {
+        "stock": {
+            "1945": 5,
+            "1946": 5
+        },
+        "orders": {
+            "cancelled": 1
+        },
+        "order_items": 2,
+        "units_reserved": 5,
+        "units_released": 5,
+        "idempotency_keys": 1
+    },
+    "responses": [
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 474.2
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 470.9
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": "01MAYNBN50SVHBWWZMZ29GD6W9",
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=9",
+            "started_ms": 0,
+            "finished_ms": 470.9
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 476.5
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 477.6
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 470.9
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 475.8
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 472.3
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 473.4
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 473
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 478.7
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0,
+            "finished_ms": 475.8
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0.1,
+            "finished_ms": 470.9
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0.1,
+            "finished_ms": 477.1
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0.1,
+            "finished_ms": 473.8
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0.1,
+            "finished_ms": 479
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0.1,
+            "finished_ms": 478.3
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0.1,
+            "finished_ms": 471.1
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0.1,
+            "finished_ms": 474.6
+        },
+        {
+            "status": 409,
+            "error": "invalid_transition",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=2",
+            "started_ms": 0.1,
+            "finished_ms": 477.9
+        }
+    ]
+}

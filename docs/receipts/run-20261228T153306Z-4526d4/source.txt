@@ -1,7 +1,0 @@
-commit 1d98800b2b0767444857072724b37e862e89b4ec
-test: prove that fallback warnings contain no query values
-uncommitted:  M README.md
-uncommitted:  M docs/DESIGN.md
-uncommitted:  M docs/REVIEW.md
-orderflow-test-app:local sha256:5b7ccee2f76e85ecbcbe0f7fa3b56884cb296a84e72ccbfc069507759f01c114
-orderflow-test-tests:local sha256:63efc2ab76b98e2f8e942c7507e765d961d6cfc1b4391d450c736a841ae523a0

@@ -39,6 +39,7 @@ Read each one with `git show <commit>`.
 | `b0d7fe7` | **Review fix:** test runners |
 | `49b7e23` | **Follow-up fix:** problems found in the fixes above |
 | `1d98800` | Test for the log fix |
+| `f198db2` | **Third-round fix:** test scripts |
 
 ## Problems found while building
 
@@ -131,8 +132,21 @@ them caused by the fixes. All were accepted:
   still name the wrong replica.
 
 The first test for the log problem passed on the old code too, so it proved
-nothing. It was replaced by one that fails there (`1d98800`). These last fixes
-have not been reviewed again.
+nothing. It was replaced by one that fails there (`1d98800`).
+
+### Third round
+
+Codex reviewed those two commits as well. It found no further defects in the
+application and three small ones in the scripts, fixed in `f198db2`:
+
+- The run lock covered one checkout, but every checkout uses the same
+  `orderflow-test` project. The lock is now shared by the whole machine.
+- `bin/setup` reported success on a disk without hard links, although it had
+  created nothing.
+- `bin/negative-controls` left a temporary folder behind when approval failed.
+
+Each was shown to fail before the fix and pass after it. `f198db2` itself, which
+changes only three scripts, has not been reviewed again.
 
 ## Questions worth asking in review
 
@@ -147,9 +161,9 @@ Known limitations are listed in the [README](../README.md#limitations).
 
 ## Receipts
 
-- [Final run](receipts/run-20261228T153306Z-4526d4) on commit `1d98800`. Later commits change only
+- [Final run](receipts/run-20261228T154702Z-265a34) on commit `f198db2`. Later commits change only
   documentation.
-- [Negative controls](receipts/negative-20261228T153341Z-d87b05) on the same commit. The failing output in
+- [Negative controls](receipts/negative-20261228T154752Z-f47749) on the same commit. The failing output in
   there is intended.
 - Receipts of the version Codex first reviewed are in the Git history, under
   commit `d7d35a6`.

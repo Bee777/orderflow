@@ -1,0 +1,4 @@
+commit f198db2758316a3ba2ee2e532ae0e9f695997e83
+fix: share the test run lock between checkouts and report failed setups
+orderflow-test-app:local sha256:5b7ccee2f76e85ecbcbe0f7fa3b56884cb296a84e72ccbfc069507759f01c114
+orderflow-test-tests:local sha256:63efc2ab76b98e2f8e942c7507e765d961d6cfc1b4391d450c736a841ae523a0

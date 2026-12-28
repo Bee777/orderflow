@@ -1,0 +1,131 @@
+{
+    "trace_id": "run-20261228T154702Z-265a34.test-create-show-list-and-cancel.65f3e46b",
+    "recorded_at": "2026-12-28T15:47:24+00:00",
+    "create": {
+        "data": {
+            "id": "01MAYNBGQRT8RY6QG7MRFPANKQ",
+            "status": "pending",
+            "total_cents": 21700,
+            "items": [
+                {
+                    "product_id": 1892,
+                    "quantity": 2,
+                    "unit_price_cents": 8900
+                },
+                {
+                    "product_id": 1893,
+                    "quantity": 1,
+                    "unit_price_cents": 3900
+                }
+            ],
+            "created_at": "2026-12-28T15:47:24Z",
+            "confirmed_at": null,
+            "cancelled_at": null
+        }
+    },
+    "show": {
+        "data": {
+            "id": "01MAYNBGQRT8RY6QG7MRFPANKQ",
+            "status": "pending",
+            "total_cents": 21700,
+            "items": [
+                {
+                    "product_id": 1892,
+                    "quantity": 2,
+                    "unit_price_cents": 8900
+                },
+                {
+                    "product_id": 1893,
+                    "quantity": 1,
+                    "unit_price_cents": 3900
+                }
+            ],
+            "created_at": "2026-12-28T15:47:24Z",
+            "confirmed_at": null,
+            "cancelled_at": null
+        },
+        "meta": {
+            "consistency": "strong",
+            "source": "primary",
+            "may_be_stale": false
+        }
+    },
+    "list": {
+        "data": [
+            {
+                "id": "01MAYNBGQRT8RY6QG7MRFPANKQ",
+                "status": "pending",
+                "total_cents": 21700,
+                "items": [
+                    {
+                        "product_id": 1892,
+                        "quantity": 2,
+                        "unit_price_cents": 8900
+                    },
+                    {
+                        "product_id": 1893,
+                        "quantity": 1,
+                        "unit_price_cents": 3900
+                    }
+                ],
+                "created_at": "2026-12-28T15:47:24Z",
+                "confirmed_at": null,
+                "cancelled_at": null
+            }
+        ],
+        "meta": {
+            "consistency": "eventual",
+            "source": "replica",
+            "may_be_stale": true,
+            "next_cursor": null
+        }
+    },
+    "cancel": {
+        "data": {
+            "id": "01MAYNBGQRT8RY6QG7MRFPANKQ",
+            "status": "cancelled",
+            "total_cents": 21700,
+            "items": [
+                {
+                    "product_id": 1892,
+                    "quantity": 2,
+                    "unit_price_cents": 8900
+                },
+                {
+                    "product_id": 1893,
+                    "quantity": 1,
+                    "unit_price_cents": 3900
+                }
+            ],
+            "created_at": "2026-12-28T15:47:24Z",
+            "confirmed_at": null,
+            "cancelled_at": "2026-12-28T15:47:24Z"
+        }
+    },
+    "database_after_create": {
+        "stock": {
+            "1892": 8,
+            "1893": 3
+        },
+        "orders": {
+            "pending": 1
+        },
+        "order_items": 2,
+        "units_reserved": 3,
+        "units_released": 0,
+        "idempotency_keys": 1
+    },
+    "database_after_cancel": {
+        "stock": {
+            "1892": 10,
+            "1893": 4
+        },
+        "orders": {
+            "cancelled": 1
+        },
+        "order_items": 2,
+        "units_reserved": 3,
+        "units_released": 3,
+        "idempotency_keys": 1
+    }
+}

@@ -1,0 +1,3 @@
+ Container orderflow-test-tests-run-843e6c6a3946 Creating 
+ Container orderflow-test-tests-run-843e6c6a3946 Created 
+REFUSING TO RUN TESTS: DB_PRIMARY_HOST is 'host.docker.internal', expected 'db-primary'.

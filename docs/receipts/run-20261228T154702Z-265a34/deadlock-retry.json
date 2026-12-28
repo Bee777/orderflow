@@ -1,0 +1,30 @@
+{
+    "trace_id": "run-20261228T154702Z-265a34.test-a-real-deadlock-is-retried-and-succeeds-once.d9209b4f",
+    "recorded_at": "2026-12-28T15:47:25+00:00",
+    "deadlocks": 1,
+    "database": {
+        "stock": {
+            "1910": 4,
+            "1911": 4
+        },
+        "orders": {
+            "pending": 1
+        },
+        "order_items": 2,
+        "units_reserved": 2,
+        "units_released": 0,
+        "idempotency_keys": 1
+    },
+    "responses": [
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBHXBCEPNMGJ0ZHYFWCMN",
+            "replayed": "false",
+            "transactions": 2,
+            "served_by": "db-primary=11",
+            "started_ms": 0,
+            "finished_ms": 468.2
+        }
+    ]
+}

@@ -1,0 +1,10 @@
+{
+    "trace_id": "run-20261228T154702Z-265a34.test-writes-and-strong-reads-only-touch-the-primary.3094fc0a",
+    "recorded_at": "2026-12-28T15:47:35+00:00",
+    "create": "db-primary=8",
+    "show": "db-primary=3",
+    "list, strong": "db-primary=3",
+    "product, strong": "db-primary=2",
+    "cancel": "db-primary=7",
+    "confirm": "db-primary=4"
+}

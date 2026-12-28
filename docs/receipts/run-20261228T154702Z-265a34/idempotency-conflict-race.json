@@ -1,0 +1,223 @@
+{
+    "trace_id": "run-20261228T154702Z-265a34.test-two-payloads-racing-for-one-key-create-one-order.bc2c5d5d",
+    "recorded_at": "2026-12-28T15:47:26+00:00",
+    "blocked_at_release": 20,
+    "outcomes": {
+        "201": 10,
+        "422 idempotency_key_reused": 10
+    },
+    "database": {
+        "stock": {
+            "1919": 48
+        },
+        "orders": {
+            "pending": 1
+        },
+        "order_items": 1,
+        "units_reserved": 2,
+        "units_released": 0,
+        "idempotency_keys": 1
+    },
+    "responses": [
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "false",
+            "transactions": 1,
+            "served_by": "db-primary=8",
+            "started_ms": 0,
+            "finished_ms": 466.1
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 473.9
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 477.6
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 475.3
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 468
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 467.3
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 479.8
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 480.6
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 476.3
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 470.3
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 474.5
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 479.1
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 473
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 471.7
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 478.3
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 477
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 468.7
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 472.4
+        },
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYNBJYMJCP85H656EC6NHH6",
+            "replayed": "true",
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 469.5
+        },
+        {
+            "status": 422,
+            "error": "idempotency_key_reused",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 471
+        }
+    ]
+}

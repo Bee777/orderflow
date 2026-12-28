@@ -1,9 +1,0 @@
-{
-    "trace_id": "run-20261228T153306Z-4526d4.test-a-sticky-connection-does-not-protect-the-next-request.3e51ff20",
-    "recorded_at": "2026-12-28T15:33:26+00:00",
-    "same_request": {
-        "stock": 1,
-        "server": "db-primary"
-    },
-    "next_request": null
-}

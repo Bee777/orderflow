@@ -1,9 +1,0 @@
-{
-    "trace_id": "run-20261228T153306Z-4526d4.test-eventual-reads-use-both-replicas-and-only-authenticate-on-.55ba34d7",
-    "recorded_at": "2026-12-28T15:33:25+00:00",
-    "requests": 3,
-    "served_by": {
-        "db-replica-1": 2,
-        "db-replica-2": 1
-    }
-}

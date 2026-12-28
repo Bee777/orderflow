@@ -1,0 +1,6 @@
+ Container orderflow-test-tests-run-74b646209660 Creating 
+ Container orderflow-test-tests-run-74b646209660 Created 
+Note: Using configuration file /app/phpstan.neon.
+
+ [OK] No errors                                                                 
+

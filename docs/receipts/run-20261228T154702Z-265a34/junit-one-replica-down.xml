@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="/app/phpunit.xml" tests="1" assertions="27" errors="0" failures="0" skipped="0" time="0.152333">
+    <testsuite name="one-replica-down" tests="1" assertions="27" errors="0" failures="0" skipped="0" time="0.152333">
+      <testsuite name="Tests\Outage\OneReplicaDownTest" file="/app/tests/Outage/OneReplicaDownTest.php" tests="1" assertions="27" errors="0" failures="0" skipped="0" time="0.152333">
+        <testcase name="test_the_remaining_replica_serves_all_eventual_reads" file="/app/tests/Outage/OneReplicaDownTest.php" line="14" class="Tests\Outage\OneReplicaDownTest" classname="Tests.Outage.OneReplicaDownTest" assertions="27" time="0.152333"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

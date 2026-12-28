@@ -1,0 +1,221 @@
+{
+    "trace_id": "run-20261228T154702Z-265a34.test-20-identical-requests-that-cannot-be-fulfilled-write-nothi.8bcde477",
+    "recorded_at": "2026-12-28T15:47:27+00:00",
+    "blocked_at_release": 20,
+    "outcomes": {
+        "409 insufficient_stock": 20
+    },
+    "deadlocks": 0,
+    "database": {
+        "stock": {
+            "1940": 1
+        },
+        "orders": [],
+        "order_items": 0,
+        "units_reserved": 0,
+        "units_released": 0,
+        "idempotency_keys": 0
+    },
+    "responses": [
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 458.5
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 461.3
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 463.8
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 470.8
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 465.7
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 472.5
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 467.3
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 459.3
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 455.8
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 457.3
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 462
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 468.2
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 469
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 460.1
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0,
+            "finished_ms": 466.4
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 464.5
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 456.6
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 463.1
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 469.9
+        },
+        {
+            "status": 409,
+            "error": "insufficient_stock",
+            "order": null,
+            "replayed": null,
+            "transactions": 1,
+            "served_by": "db-primary=3",
+            "started_ms": 0.1,
+            "finished_ms": 471.4
+        }
+    ]
+}
