@@ -28,8 +28,8 @@ final class ReplicasFrozenTest extends TestCase
             $this->assertSame(200, $read->status);
             $this->assertSame([$created->json('data.id')], array_column($read->json('data'), 'id'));
             $this->assertSame(['primary', false], [$read->json('meta.source'), $read->json('meta.may_be_stale')]);
-            // 2 replicas x 2 tries by the connector x 2 tries by the connection x 1s.
-            $this->assertLessThan(10.0, $read->finishedAt - $read->startedAt);
+            // 2 replicas x 2 tries by Laravel's connector x 1s, and some slack.
+            $this->assertLessThan(6.0, $read->finishedAt - $read->startedAt);
         }
 
         $this->receipt('replicas-frozen', ['responses' => $this->describe([$created, ...$reads])]);

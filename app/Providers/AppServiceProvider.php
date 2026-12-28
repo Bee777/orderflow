@@ -8,6 +8,7 @@ use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(QueryExecuted::class, $diagnostics->queryExecuted(...));
         Event::listen(TransactionBeginning::class, $diagnostics->transactionStarted(...));
+        Event::listen(TransactionRolledBack::class, $diagnostics->transactionRolledBack(...));
 
         $this->app->make(Kernel::class)->pushMiddleware(QueryDiagnostics::class);
     }

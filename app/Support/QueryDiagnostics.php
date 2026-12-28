@@ -5,9 +5,12 @@ namespace App\Support;
 use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use PDO;
+use PDOException;
 use Symfony\Component\HttpFoundation\Response;
 use WeakMap;
 
@@ -33,9 +36,18 @@ final class QueryDiagnostics
         $this->servers = new WeakMap;
     }
 
-    public function transactionStarted(): void
+    /** A second transaction in one request is a retry of the first. */
+    public function transactionStarted(TransactionBeginning $event): void
     {
-        $this->transactions++;
+        if ($event->connectionName === 'primary') {
+            $this->transactions++;
+        }
+    }
+
+    /** Queries are logged as they run, so say which attempts were undone. */
+    public function transactionRolledBack(TransactionRolledBack $event): void
+    {
+        Log::info('db.rollback', ['connection' => $event->connectionName, 'transaction' => $this->transactions]);
     }
 
     public function queryExecuted(QueryExecuted $event): void
@@ -46,6 +58,7 @@ final class QueryDiagnostics
         Log::info('db.query', [
             'server' => $server,
             'connection' => $event->connectionName,
+            'transaction' => $this->transactions,
             'ms' => $event->time,
             'sql' => $event->sql,
         ]);
@@ -73,12 +86,19 @@ final class QueryDiagnostics
             return 'unknown';
         }
 
-        if (! isset($this->servers[$pdo])) {
-            $statement = $pdo->prepare('SELECT @@hostname');
-            $statement->execute();
-            $this->servers[$pdo] = (string) $statement->fetchColumn();
+        try {
+            return $this->servers[$pdo] ??= $this->askForName($pdo);
+        } catch (PDOException) {
+            // The query itself succeeded. Diagnostics must not fail it now.
+            return 'unknown';
         }
+    }
 
-        return $this->servers[$pdo];
+    private function askForName(PDO $pdo): string
+    {
+        $statement = $pdo->prepare('SELECT @@hostname');
+        $statement->execute();
+
+        return (string) $statement->fetchColumn();
     }
 }

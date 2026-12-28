@@ -2,7 +2,7 @@
 
 $mariadb = [
     'driver' => 'mariadb',
-    'port' => env('DB_PORT', '3306'),
+    'port' => 3306,
     'database' => env('DB_DATABASE'),
     'charset' => 'utf8mb4',
     'collation' => 'utf8mb4_uca1400_ai_ci',
@@ -16,6 +16,12 @@ $mariadb = [
     'options' => [PDO::ATTR_TIMEOUT => 2],
 ];
 
+$replicas = [];
+
+foreach (explode(',', (string) env('DB_REPLICA_HOSTS')) as $i => $host) {
+    $replicas['replica-'.($i + 1)] = ['host' => $host];
+}
+
 $app = ['username' => env('DB_APP_USER'), 'password' => env('DB_APP_PASSWORD')];
 
 return [
@@ -28,12 +34,8 @@ return [
     'connections' => [
         'primary' => [...$mariadb, ...$app, 'host' => env('DB_PRIMARY_HOST')],
 
-        /*
-         * Eventually consistent reads only, through App\Reads\ReadRouter.
-         * Laravel tries the hosts in random order, moving to the next one when
-         * a connection fails.
-         */
-        'replica' => [...$mariadb, ...$app, 'host' => explode(',', (string) env('DB_REPLICA_HOSTS'))],
+        // Eventually consistent reads only, through App\Reads\ReadRouter.
+        ...array_map(fn (array $replica) => [...$mariadb, ...$app, ...$replica], $replicas),
 
         // Used only by the "migrate" Compose service.
         'migrator' => [
@@ -51,6 +53,8 @@ return [
             'password' => env('DB_MONITOR_PASSWORD'),
         ],
     ],
+
+    'replicas' => array_keys($replicas),
 
     'migrations' => ['table' => 'migrations', 'update_date_on_publish' => false],
 ];

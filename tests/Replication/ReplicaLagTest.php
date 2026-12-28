@@ -2,8 +2,11 @@
 
 namespace Tests\Replication;
 
+use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\ApiResponse;
 use Tests\Support\Cluster;
 use Tests\Support\PausesReplication;
 use Tests\Support\Scenario;
@@ -26,24 +29,35 @@ final class ReplicaLagTest extends TestCase implements PausesReplication
         $strong = $this->httpGet($customer, "/api/orders/{$id}");
         $this->assertSame([200, $id, false], [$strong->status, $strong->json('data.id'), $strong->json('meta.may_be_stale')]);
 
-        // Ask often enough to hit both replicas. All answers must be stale, and say so.
+        // A product created now must be missing on the replicas as well.
+        $newProduct = $this->product(stock: 1);
+        $this->assertSame(200, $this->httpGet($customer, "/api/products/{$newProduct}?consistency=strong")->status);
+
+        // Repeat each read until both replicas have answered it. Every answer
+        // must be stale, and say so.
+        $reads = [
+            'list' => ['/api/orders', fn (ApiResponse $r) => [$r->status, $r->json('data')], [200, []]],
+            'show' => ["/api/orders/{$id}?consistency=eventual", fn (ApiResponse $r) => [$r->status, $r->json('error.code')], [404, 'order_not_found']],
+            'stock' => ["/api/products/{$product}", fn (ApiResponse $r) => [$r->status, $r->json('data.stock')], [200, 5]],
+            'new product' => ["/api/products/{$newProduct}", fn (ApiResponse $r) => [$r->status, $r->json('error.code')], [404, 'product_not_found']],
+            'newest product' => ['/api/products?per_page=1', fn (ApiResponse $r) => [$r->status, $r->json('data')[0]['id'] < $newProduct], [200, true]],
+        ];
         $staleAnswers = [];
 
-        for ($i = 0; $i < 40 && count($staleAnswers) < 2; $i++) {
-            $list = $this->httpGet($customer, '/api/orders');
-            $this->assertSame([[], true], [$list->json('data'), $list->json('meta.may_be_stale')]);
+        foreach ($reads as $name => [$path, $observe, $stale]) {
+            for ($i = 0; $i < 40 && count($staleAnswers[$name] ?? []) < 2; $i++) {
+                $response = $this->httpGet($customer, $path);
+                $meta = array_intersect_key($response->json('meta'), ['consistency' => 1, 'source' => 1, 'may_be_stale' => 1]);
 
-            $show = $this->httpGet($customer, "/api/orders/{$id}?consistency=eventual");
-            $this->assertSame([404, true], [$show->status, $show->json('meta.may_be_stale')]);
+                $this->assertSame($stale, $observe($response), $name);
+                $this->assertSame(['consistency' => 'eventual', 'source' => 'replica', 'may_be_stale' => true], $meta, $name);
 
-            $stock = $this->httpGet($customer, "/api/products/{$product}");
-            $this->assertSame([5, true], [$stock->json('data.stock'), $stock->json('meta.may_be_stale')]);
+                [$replica] = array_values(array_diff(array_keys($response->servedBy()), [Cluster::PRIMARY]));
+                $staleAnswers[$name][$replica] = $response->json();
+            }
 
-            $replica = array_values(array_diff(array_keys($list->servedBy()), [Cluster::PRIMARY]))[0];
-            $staleAnswers[$replica] = ['list' => $list->json(), 'show' => $show->json(), 'product' => $stock->json()];
+            $this->assertEqualsCanonicalizing(Cluster::REPLICAS, array_keys($staleAnswers[$name] ?? []), $name);
         }
-
-        $this->assertEqualsCanonicalizing(Cluster::REPLICAS, array_keys($staleAnswers));
 
         $lagging = $this->clusterStatus();
 
@@ -71,6 +85,66 @@ final class ReplicaLagTest extends TestCase implements PausesReplication
             'status_while_paused' => $lagging, 'status_after_resume' => $converged,
             'eventual_read_after_resume' => $afterwards->json(), 'checksums_on_all_three_servers' => $checksums,
         ]);
+    }
+
+    public function test_a_revoked_token_stops_working_while_replicas_lag(): void
+    {
+        $customer = $this->customer();
+        Cluster::waitForReplicas();
+        Cluster::pauseReplication();
+
+        Cluster::connectAsApp()->prepare('UPDATE users SET api_token_hash = ? WHERE id = ?')
+            ->execute([User::hashToken(bin2hex(random_bytes(24))), $customer->id]);
+
+        $this->assertSame(401, $this->httpGet($customer, '/api/orders')->status);
+    }
+
+    /**
+     * An order and its items are two queries. If the replica disappears between
+     * them, the rest must not come from a replica that lacks the order.
+     */
+    public function test_losing_a_replica_mid_read_never_returns_a_partial_order(): void
+    {
+        [$customer, $product] = [$this->customer(), $this->product(stock: 5)];
+        [$fresh, $lagging] = Cluster::REPLICAS;
+        Cluster::waitForReplicas();
+        Cluster::pauseReplication([$lagging]);
+        $id = $this->placeOrder($customer, [$product => 1])->json('data.id');
+        Cluster::waitForReplicas([$fresh]);
+
+        $dropped = false;
+        DB::listen(function (QueryExecuted $event) use ($fresh, &$dropped): void {
+            if ($dropped || $event->connectionName === 'primary' || ! str_contains($event->sql, 'from `orders`')) {
+                return;
+            }
+
+            [$connection] = $event->connection->select('SELECT @@hostname AS host, CONNECTION_ID() AS id');
+
+            if ($connection->host === $fresh) {
+                Cluster::connectAsApp($fresh)->exec("KILL CONNECTION {$connection->id}");
+                $dropped = true;
+            }
+        });
+
+        $drops = 0;
+
+        for ($i = 0; $i < 60 && $drops < 8; $i++) {
+            foreach (array_keys(DB::getConnections()) as $name) {
+                DB::purge($name);
+            }
+
+            $dropped = false;
+            $response = $this->getJson('/api/orders', ['Authorization' => "Bearer {$customer->token}"])->assertOk();
+            /** @var bool $dropped */
+            $drops += (int) $dropped;
+
+            // Complete, or not there yet. Never an order without its items.
+            foreach ($response->json('data') as $order) {
+                $this->assertSame([$id, 1], [$order['id'], count($order['items'])]);
+            }
+        }
+
+        $this->assertSame(8, $drops);
     }
 
     /**
