@@ -1,47 +1,59 @@
 #!/usr/bin/env bash
 # Proves the tests can fail. Each patch removes one safeguard from a temporary
-# copy of app/. The matching test must then fail. Run bin/test first.
+# copy of app/. The matching test must then fail, for the expected reason.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-export ORDERFLOW_RUN_ID="negative-$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 3)"
-receipts="receipts/$ORDERFLOW_RUN_ID"
-mkdir -p "$receipts"
+source bin/lib/test-project.sh
 work=$(mktemp -d)
 
-restore() {
-    bin/stack test up -d --no-deps --force-recreate --wait app web >/dev/null 2>&1 || true
+# Bring back the API from its image, and check that no patched code is mounted.
+restore_app() {
+    bin/stack test up -d --no-deps --force-recreate --wait --wait-timeout 60 app web >/dev/null 2>&1 || return 1
+    [ "$(docker inspect --format '{{len .Mounts}}' "$(bin/stack test ps -q app)")" = 0 ] || return 1
     rm -rf "$work"
 }
-trap restore EXIT
+start_run negative
+
+phpunit() { in_tests tests vendor/bin/phpunit --colors=never --filter "$1" 2>/dev/null; }
 
 control() {
-    local patch=$1 filter=$2 code=0
+    local patch=$1 test=$2 symptom=$3 output="$receipts/$1.txt"
     export PATCHED_APP="$work/$patch/app"
     mkdir "$work/$patch" && cp -R app "$PATCHED_APP"
     patch -s -d "$work/$patch" -p1 <"tests/NegativeControls/$patch.patch"
-    bin/stack test -f compose.yaml -f tests/NegativeControls/compose.yaml \
-        up -d --no-deps --force-recreate --wait app web 2>/dev/null
+    bin/stack test -f tests/NegativeControls/compose.yaml up -d --no-deps --force-recreate --wait app web 2>/dev/null
 
-    bin/stack test run --rm --no-deps -T --user "$(id -u):$(id -g)" tests \
-        vendor/bin/phpunit --colors=never --filter "$filter" >"$receipts/$patch.txt" 2>/dev/null || code=$?
+    phpunit "$test" >"$output" || true
 
     # What the database itself refused, if anything.
     bin/stack test logs --no-log-prefix app 2>/dev/null | grep -oE "SQLSTATE[^\"]{0,110}" | sort | uniq -c \
         >"$receipts/$patch.database-errors.txt" || true
 
-    # 1 = a test assertion failed. Anything else means the control is broken.
-    if [ "$code" -ne 1 ]; then
-        echo "BROKEN CONTROL: $patch: $filter ended with exit code $code" >&2
-        cat "$receipts/$patch.txt" >&2
+    # Exactly this test, exactly one failed assertion, showing this symptom.
+    if ! grep -qE '^Tests: 1, Assertions: [0-9]+, Failures: 1\.$' "$output" || ! grep -qF -- "$symptom" "$output"; then
+        echo "BROKEN CONTROL: $patch did not fail $test with '$symptom'" >&2
+        cat "$output" >&2
         return 1
     fi
-    echo "detected: $patch -> $filter"
+    echo "detected: $patch -> $test"
 }
 
-control read-check-save-stock test_20_blocked_requests_for_5_units
-control check-then-insert-key test_20_different_products_racing_for_one_key_create_one_order
-control unlocked-status test_20_simultaneous_cancellations_restore_stock_once
-control show-from-replica test_strong_reads_stay_correct_while_replicas_lag_and_then_converge
+oversell=test_20_blocked_requests_for_5_units
+one_key=test_20_different_products_racing_for_one_key_create_one_order
+cancel=test_20_simultaneous_cancellations_restore_stock_once
+lag=test_strong_reads_stay_correct_while_replicas_lag_and_then_converge
+
+build_images
+bin/stack test up -d --wait --wait-timeout 90 2>/dev/null
+
+phpunit "/::($oversell|$one_key|$cancel|$lag)\$/" >"$receipts/baseline.txt" || true
+grep -qE '^OK \(4 tests' "$receipts/baseline.txt" || { echo "The unmodified code must pass first:" >&2; cat "$receipts/baseline.txt" >&2; exit 1; }
+echo "baseline: all 4 tests pass on the unmodified code"
+
+# The symptom is a line of PHPUnit's diff: "+" marks what really happened.
+control read-check-save-stock "$oversell" '+    201 => 20,'
+control check-then-insert-key "$one_key" '+    201 => 20,'
+control unlocked-status "$cancel" "+    '500 internal_error' => 19,"
+control show-from-replica "$lag" '+    0 => 404,'
 
 echo "All negative controls were detected. Evidence: $receipts"

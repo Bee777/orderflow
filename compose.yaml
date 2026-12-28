@@ -93,7 +93,7 @@ services:
   # Additive migrations only. The migrator account has no DROP privilege.
   migrate:
     build: { context: ., dockerfile: docker/php/Dockerfile, target: app }
-    image: orderflow-app:local
+    image: ${COMPOSE_PROJECT_NAME}-app:local
     command: [php, artisan, migrate, --force, --database=migrator]
     restart: "no"
     depends_on:
@@ -106,7 +106,7 @@ services:
 
   # Depends on the primary only: the write path must start without replicas.
   app:
-    image: orderflow-app:local
+    image: ${COMPOSE_PROJECT_NAME}-app:local
     pull_policy: never
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -129,7 +129,7 @@ services:
   # Only started by bin/test, only in the orderflow-test project.
   tests:
     build: { context: ., dockerfile: docker/php/Dockerfile, target: tests }
-    image: orderflow-tests:local
+    image: ${COMPOSE_PROJECT_NAME}-tests:local
     profiles: [tests]
     environment:
       <<: *app-env

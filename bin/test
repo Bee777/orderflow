@@ -4,75 +4,71 @@
 # no database or volume.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-export ORDERFLOW_RUN_ID="run-$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 3)"
-receipts="receipts/$ORDERFLOW_RUN_ID"
-mkdir -p "$receipts"
-
-in_tests() { bin/stack test run --rm --no-deps -T --user "$(id -u):$(id -g)" "$@"; }
+source bin/lib/test-project.sh
+start_run run
 
 suite() {
-    local name=$1 suites=$2
+    local name=$1; shift
     echo "== $name"
-    in_tests tests vendor/bin/phpunit --colors=never --testsuite "$suites" --log-junit "$receipts/junit-$name.xml" 2>"$receipts/$name.err" \
+    in_tests "$@" tests vendor/bin/phpunit --colors=never --testsuite "${suites:-$name}" --log-junit "$receipts/junit-$name.xml" 2>"$receipts/$name.err" \
         | tee "$receipts/$name.txt" | tail -n +6 || { cat "$receipts/$name.err" >&2; return 1; }
 }
 
-# The suite must refuse any other database. Exit code 70 means "refused".
+# The suite must refuse any other target, with this message and no test run.
 must_refuse() {
-    local label=$1; shift
-    local code=0
-    in_tests "$@" tests vendor/bin/phpunit --testsuite unit >"$receipts/guard-$label.txt" 2>&1 || code=$?
-    if [ "$code" -ne 70 ] || ! grep -h 'REFUSING TO RUN TESTS' "$receipts/guard-$label.txt"; then
-        echo "FAILED: the guard accepted '$label' (exit $code)" >&2
+    local label=$1 message=$2 code=0; shift 2
+    in_tests "$@" >"$receipts/guard-$label.txt" 2>&1 || code=$?
+    if [ "$code" -eq 0 ] || ! grep -qF "$message" "$receipts/guard-$label.txt" || grep -qE '^OK ' "$receipts/guard-$label.txt"; then
+        echo "FAILED: the guard did not refuse '$label' (exit $code)" >&2
         return 1
     fi
+    echo "refused: $label"
 }
-
-echo "Run $ORDERFLOW_RUN_ID"
-{ git log -1 --format='commit %H%n%s'; git status --short | sed 's/^/uncommitted: /'; } >"$receipts/source.txt"
 
 echo "== build and start"
-bin/stack test build -q migrate 2>/dev/null
-bin/stack test build -q tests 2>/dev/null
-bin/stack test up -d --wait --wait-timeout 90 2>"$receipts/up.err" || { cat "$receipts/up.err" >&2; exit 1; }
+build_images
+start() { bin/stack test up -d --wait --wait-timeout 90 "$@" 2>"$receipts/up.err" || { cat "$receipts/up.err" >&2; exit 1; }; }
 
-# Whatever happens below, leave the replicas running. "|| true" keeps cleanup
-# from changing the exit status.
-resume_replicas() {
-    bin/stack test unpause db-replica-1 db-replica-2 >/dev/null 2>&1 || true
-    bin/stack test start db-replica-1 db-replica-2 >/dev/null 2>&1 || true
-}
-trap resume_replicas EXIT
+# Verify the database servers before the migrations write to them.
+start db-primary db-replica-1 db-replica-2
+in_tests tests php tests/bootstrap.php 2>"$receipts/approval.err" || { cat "$receipts/approval.err" >&2; exit 1; }
+start
 
 echo "== static checks and safety guard"
 in_tests tests vendor/bin/pint --test >"$receipts/pint.txt" 2>&1 & pint=$!
 in_tests tests vendor/bin/phpstan analyse --no-progress --memory-limit=1G >"$receipts/phpstan.txt" 2>&1 & phpstan=$!
-must_refuse wrong-database -e DB_DATABASE=orderflow_dev & guard1=$!
-must_refuse wrong-host -e DB_PRIMARY_HOST=host.docker.internal & guard2=$!
-must_refuse wrong-token -e ORDERFLOW_DISPOSABLE_TOKEN=0000000000000000000000000000000000000000 & guard3=$!
+unit="vendor/bin/phpunit --testsuite unit"
+marker="no valid disposable-database marker"
+wrong_token=0000000000000000000000000000000000000000
+must_refuse wrong-database "DB_DATABASE is 'orderflow_dev'" -e DB_DATABASE=orderflow_dev tests $unit & guard1=$!
+must_refuse wrong-host "DB_PRIMARY_HOST is 'host.docker.internal'" -e DB_PRIMARY_HOST=host.docker.internal tests $unit & guard2=$!
+must_refuse wrong-token "$marker" -e ORDERFLOW_DISPOSABLE_TOKEN=$wrong_token tests $unit & guard3=$!
+must_refuse skipped-bootstrap "$marker" -e ORDERFLOW_DISPOSABLE_TOKEN=$wrong_token tests \
+    vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Feature/IdempotencyTest.php & guard4=$!
 wait $pint || { cat "$receipts/pint.txt"; exit 1; }
 wait $phpstan || { cat "$receipts/phpstan.txt"; exit 1; }
 wait $guard1
 wait $guard2
 wait $guard3
+wait $guard4
 echo "pint, phpstan and guard: OK"
 
-suite main unit,feature,concurrency,replication
+suites=unit,feature,concurrency,replication suite main
 
 # Frozen: the containers accept TCP connections but never answer.
+may_be_down="-e ORDERFLOW_REPLICAS_MAY_BE_DOWN=yes"
 bin/stack test pause db-replica-1 db-replica-2 2>/dev/null
-suite replicas-frozen replicas-frozen
+suite replicas-frozen $may_be_down
 bin/stack test unpause db-replica-1 db-replica-2 2>/dev/null
 
 bin/stack test stop db-replica-2 2>/dev/null
-suite one-replica-down one-replica-down
+suite one-replica-down $may_be_down
 
 bin/stack test stop db-replica-1 2>/dev/null
-suite all-replicas-down all-replicas-down
+suite all-replicas-down $may_be_down
 
 bin/stack test up -d --no-deps --wait --wait-timeout 60 db-replica-1 db-replica-2 2>/dev/null
-suite replicas-recovered replicas-recovered
+suite replicas-recovered
 
 bin/stack test exec -T app php artisan orderflow:replication-status | tee "$receipts/replication-status.txt"
 

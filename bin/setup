@@ -6,30 +6,44 @@ cd "$(dirname "$0")/.."
 umask 077
 mkdir -p docker/env # not in git: it only ever holds ignored files
 
-secret() { openssl rand -hex 24; }
+# Assign before use: a failure inside echo "$(...)" would go unnoticed.
+secret() {
+    local value
+    value=$(openssl rand -hex 24)
+    [ "${#value}" -eq 48 ] || { echo "openssl returned no usable secret" >&2; return 1; }
+    printf '%s' "$value"
+}
 
 write_env() {
     local name=$1 app_env=$2 port=$3 database=$4
-    local file="docker/env/$name.env"
+    local file="docker/env/$name.env" draft="docker/env/$name.draft.env" value key account
     if [ -e "$file" ]; then echo "keeping existing $file"; return; fi
-    {
-        echo "APP_ENV=$app_env"
-        echo "APP_KEY=base64:$(openssl rand -base64 32)"
-        echo "HTTP_PORT=$port"
-        echo "ORDERFLOW_DB_DIAGNOSTICS=true"
-        echo "DB_DATABASE=$database"
-        echo "DB_ROOT_PASSWORD=$(secret)"
-        for account in replication app migrator monitor; do
-            local key; key=$(echo "$account" | tr '[:lower:]' '[:upper:]')
-            echo "DB_${key}_USER=orderflow_${name}_${account}"
-            echo "DB_${key}_PASSWORD=$(secret)"
-        done
-        if [ "$name" = test ]; then
-            echo "DB_TEST_ADMIN_USER=orderflow_test_admin"
-            echo "DB_TEST_ADMIN_PASSWORD=$(secret)"
-            echo "ORDERFLOW_DISPOSABLE_TOKEN=$(secret)"
-        fi
-    } > "$file" || exit 1
+
+    value=$(openssl rand -base64 32)
+    [ "${#value}" -eq 44 ] || { echo "openssl returned no usable key" >&2; return 1; }
+    cat >"$draft" <<END
+APP_ENV=$app_env
+APP_KEY=base64:$value
+HTTP_PORT=$port
+ORDERFLOW_DB_DIAGNOSTICS=true
+DB_DATABASE=$database
+END
+    value=$(secret)
+    echo "DB_ROOT_PASSWORD=$value" >>"$draft"
+    for account in replication app migrator monitor; do
+        key=$(echo "$account" | tr '[:lower:]' '[:upper:]')
+        value=$(secret)
+        printf 'DB_%s_USER=orderflow_%s_%s\nDB_%s_PASSWORD=%s\n' "$key" "$name" "$account" "$key" "$value" >>"$draft"
+    done
+    if [ "$name" = test ]; then
+        value=$(secret)
+        printf 'DB_TEST_ADMIN_USER=orderflow_test_admin\nDB_TEST_ADMIN_PASSWORD=%s\n' "$value" >>"$draft"
+        value=$(secret)
+        echo "ORDERFLOW_DISPOSABLE_TOKEN=$value" >>"$draft"
+    fi
+
+    # Only a complete file gets the real name.
+    mv "$draft" "$file"
     echo "created $file"
 }
 
