@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Runs docker compose against one of the two isolated projects.
+#   bin/stack dev up -d --build --wait
+#   bin/stack test ps
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+name=${1:-}
+case "$name" in dev | test) shift ;; *) echo "usage: bin/stack <dev|test> <compose arguments>" >&2; exit 64 ;; esac
+
+env_file="docker/env/$name.env"
+[ -f "$env_file" ] || { echo "missing $env_file: run bin/setup first" >&2; exit 1; }
+
+exec docker compose --project-name "orderflow-$name" --env-file "$env_file" "$@"

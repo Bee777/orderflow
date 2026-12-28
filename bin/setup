@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Creates docker/env/dev.env and docker/env/test.env with random local
+# credentials. Existing files are never overwritten.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+
+secret() { openssl rand -hex 24; }
+
+write_env() {
+    local name=$1 app_env=$2 port=$3 database=$4
+    local file="docker/env/$name.env"
+    if [ -e "$file" ]; then echo "keeping existing $file"; return; fi
+    {
+        echo "APP_ENV=$app_env"
+        echo "APP_KEY=base64:$(openssl rand -base64 32)"
+        echo "HTTP_PORT=$port"
+        echo "ORDERFLOW_DB_DIAGNOSTICS=true"
+        echo "DB_DATABASE=$database"
+        echo "DB_ROOT_PASSWORD=$(secret)"
+        for account in replication app migrator monitor; do
+            local key; key=$(echo "$account" | tr '[:lower:]' '[:upper:]')
+            echo "DB_${key}_USER=orderflow_${name}_${account}"
+            echo "DB_${key}_PASSWORD=$(secret)"
+        done
+        if [ "$name" = test ]; then
+            echo "DB_TEST_ADMIN_USER=orderflow_test_admin"
+            echo "DB_TEST_ADMIN_PASSWORD=$(secret)"
+            echo "ORDERFLOW_DISPOSABLE_TOKEN=$(secret)"
+        fi
+    } > "$file"
+    echo "created $file"
+}
+
+write_env dev local 18480 orderflow_dev
+write_env test testing 18481 orderflow_test_disposable
