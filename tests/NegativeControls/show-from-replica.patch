@@ -1,0 +1,11 @@
+--- a/app/Http/Controllers/OrderController.php
++++ b/app/Http/Controllers/OrderController.php
+@@ -38,7 +38,7 @@
+     public function show(string $order, ReadRequest $request, ReadRouter $reads, #[CurrentUser] User $caller): JsonResponse
+     {
+         $result = $reads->read(
+-            $request->consistency(default: Consistency::Strong),
++            $request->consistency(default: Consistency::Eventual),
+             fn (string $connection) => Order::on($connection)->visibleTo($caller)->with('items')
+                 ->where('public_id', $order)->first(),
+         );

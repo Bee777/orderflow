@@ -1,0 +1,4 @@
+# Added by bin/negative-controls: run the API from a patched copy of app/.
+services:
+  app:
+    volumes: ["${PATCHED_APP:?}:/app/app:ro"]

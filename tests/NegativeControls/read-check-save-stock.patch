@@ -1,0 +1,35 @@
+--- a/app/Orders/StockLedger.php
++++ b/app/Orders/StockLedger.php
+@@ -31,7 +31,6 @@
+             ->forceIndex('PRIMARY')
+             ->whereKey($productIds)
+             ->orderBy('id')
+-            ->lockForUpdate()
+             ->get()
+             ->keyBy('id');
+     }
+@@ -62,20 +61,16 @@
+         if ($shortages !== []) {
+             throw ApiException::insufficientStock($shortages);
+         }
++
++        foreach ($products as $product) {
++            $product->update(['stock' => $product->stock - $lines->quantities[$product->id]]);
++        }
+     }
+ 
+     /** Take stock for the order. The products must already be locked. */
+     public function reserve(Order $order, OrderLines $lines, string $traceId): void
+     {
+         foreach ($lines->quantities as $productId => $quantity) {
+-            // The lock already guarantees this. The condition keeps it true
+-            // even if a future caller forgets to lock.
+-            $updated = Product::whereKey($productId)->where('stock', '>=', $quantity)->decrement('stock', $quantity);
+-
+-            if ($updated !== 1) {
+-                throw new LogicException("Stock of product {$productId} changed while it was locked.");
+-            }
+-
+             $this->record($order, $productId, StockMovement::RESERVE, -$quantity, $traceId);
+         }
+     }

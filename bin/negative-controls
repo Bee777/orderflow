@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Proves the tests can fail. Each patch removes one safeguard from a temporary
+# copy of app/. The matching test must then fail. Run bin/test first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export ORDERFLOW_RUN_ID="negative-$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 3)"
+receipts="receipts/$ORDERFLOW_RUN_ID"
+mkdir -p "$receipts"
+work=$(mktemp -d)
+
+restore() {
+    bin/stack test up -d --no-deps --force-recreate --wait app web >/dev/null 2>&1 || true
+    rm -rf "$work"
+}
+trap restore EXIT
+
+control() {
+    local patch=$1 filter=$2 code=0
+    export PATCHED_APP="$work/$patch/app"
+    mkdir "$work/$patch" && cp -R app "$PATCHED_APP"
+    patch -s -d "$work/$patch" -p1 <"tests/NegativeControls/$patch.patch"
+    bin/stack test -f compose.yaml -f tests/NegativeControls/compose.yaml \
+        up -d --no-deps --force-recreate --wait app web 2>/dev/null
+
+    bin/stack test run --rm --no-deps -T --user "$(id -u):$(id -g)" tests \
+        vendor/bin/phpunit --colors=never --filter "$filter" >"$receipts/$patch.txt" 2>/dev/null || code=$?
+
+    # What the database itself refused, if anything.
+    bin/stack test logs --no-log-prefix app 2>/dev/null | grep -oE "SQLSTATE[^\"]{0,110}" | sort | uniq -c \
+        >"$receipts/$patch.database-errors.txt" || true
+
+    # 1 = a test assertion failed. Anything else means the control is broken.
+    if [ "$code" -ne 1 ]; then
+        echo "BROKEN CONTROL: $patch: $filter ended with exit code $code" >&2
+        cat "$receipts/$patch.txt" >&2
+        return 1
+    fi
+    echo "detected: $patch -> $filter"
+}
+
+control read-check-save-stock test_20_blocked_requests_for_5_units
+control check-then-insert-key test_20_different_products_racing_for_one_key_create_one_order
+control unlocked-status test_20_simultaneous_cancellations_restore_stock_once
+control show-from-replica test_strong_reads_stay_correct_while_replicas_lag_and_then_converge
+
+echo "All negative controls were detected. Evidence: $receipts"

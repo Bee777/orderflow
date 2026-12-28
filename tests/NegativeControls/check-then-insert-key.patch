@@ -1,0 +1,38 @@
+--- a/app/Orders/PlaceOrder.php
++++ b/app/Orders/PlaceOrder.php
+@@ -11,7 +11,6 @@
+ use App\Models\User;
+ use App\Support\PrimaryTransaction;
+ use Illuminate\Database\Eloquent\Collection;
+-use Illuminate\Database\UniqueConstraintViolationException;
+ use Illuminate\Support\Str;
+ 
+ /**
+@@ -38,7 +37,7 @@
+                 $this->stock->reserve($order, $lines, $traceId);
+ 
+                 $body = json_encode(['data' => (new OrderResource($order))->resolve()], JSON_THROW_ON_ERROR);
+-                $claim->update(['order_id' => $order->id, 'response_body' => $body]);
++                IdempotencyKey::insertOrIgnore([...$claim->getAttributes(), 'order_id' => $order->id, 'response_body' => $body]);
+ 
+                 return $body;
+             });
+@@ -56,15 +55,11 @@
+      */
+     private function claim(User $caller, string $key, OrderLines $lines): IdempotencyKey
+     {
+-        try {
+-            return IdempotencyKey::create([
+-                'user_id' => $caller->id,
+-                'key' => $key,
+-                'request_hash' => $lines->fingerprint(),
+-            ]);
+-        } catch (UniqueConstraintViolationException) {
++        if (IdempotencyKey::where('user_id', $caller->id)->where('key', $key)->exists()) {
+             throw new IdempotencyKeyTaken;
+         }
++
++        return new IdempotencyKey(['user_id' => $caller->id, 'key' => $key, 'request_hash' => $lines->fingerprint()]);
+     }
+ 
+     /** @param Collection<int, Product> $products */

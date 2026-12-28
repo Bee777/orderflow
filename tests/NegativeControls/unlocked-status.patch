@@ -1,0 +1,11 @@
+--- a/app/Orders/ChangeOrderStatus.php
++++ b/app/Orders/ChangeOrderStatus.php
+@@ -43,7 +43,7 @@
+ 
+     private function lockForChange(User $caller, string $publicId, OrderStatus $target): Order
+     {
+-        $order = Order::visibleTo($caller)->where('public_id', $publicId)->lockForUpdate()->first()
++        $order = Order::visibleTo($caller)->where('public_id', $publicId)->first()
+             ?? throw ApiException::notFound('order');
+ 
+         if (! $order->status->canBecome($target)) {
