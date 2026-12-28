@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
+mkdir -p docker/env # not in git: it only ever holds ignored files
 
 secret() { openssl rand -hex 24; }
 
@@ -28,7 +29,7 @@ write_env() {
             echo "DB_TEST_ADMIN_PASSWORD=$(secret)"
             echo "ORDERFLOW_DISPOSABLE_TOKEN=$(secret)"
         fi
-    } > "$file"
+    } > "$file" || exit 1
     echo "created $file"
 }
 
