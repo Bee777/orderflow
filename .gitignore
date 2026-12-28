@@ -1,0 +1,12 @@
+/vendor
+/receipts
+/docker/env/*.env
+.env
+.env.*
+*.log
+.DS_Store
+.idea
+.vscode
+.phpunit.cache
+.phpunit.result.cache
+/storage/*.key
