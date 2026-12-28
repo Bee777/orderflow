@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="/app/phpunit.xml" tests="1" assertions="7" errors="0" failures="0" skipped="0" time="0.022583">
+    <testsuite name="replicas-recovered" tests="1" assertions="7" errors="0" failures="0" skipped="0" time="0.022583">
+      <testsuite name="Tests\Outage\ReplicasRecoveredTest" file="/app/tests/Outage/ReplicasRecoveredTest.php" tests="1" assertions="7" errors="0" failures="0" skipped="0" time="0.022583">
+        <testcase name="test_restarted_replicas_catch_up_and_match_the_primary" file="/app/tests/Outage/ReplicasRecoveredTest.php" line="14" class="Tests\Outage\ReplicasRecoveredTest" classname="Tests.Outage.ReplicasRecoveredTest" assertions="7" time="0.022583"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

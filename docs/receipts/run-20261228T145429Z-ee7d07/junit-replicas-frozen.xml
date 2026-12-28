@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="/app/phpunit.xml" tests="1" assertions="26" errors="0" failures="0" skipped="0" time="8.087189">
+    <testsuite name="replicas-frozen" tests="1" assertions="26" errors="0" failures="0" skipped="0" time="8.087189">
+      <testsuite name="Tests\Outage\ReplicasFrozenTest" file="/app/tests/Outage/ReplicasFrozenTest.php" tests="1" assertions="26" errors="0" failures="0" skipped="0" time="8.087189">
+        <testcase name="test_writes_are_unaffected_and_eventual_reads_still_reach_the_primary" file="/app/tests/Outage/ReplicasFrozenTest.php" line="17" class="Tests\Outage\ReplicasFrozenTest" classname="Tests.Outage.ReplicasFrozenTest" assertions="26" time="8.087189"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

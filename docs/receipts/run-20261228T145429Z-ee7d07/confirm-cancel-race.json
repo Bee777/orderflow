@@ -1,0 +1,100 @@
+{
+    "trace_id": "run-20261228T145429Z-ee7d07.test-confirm-and-cancel-racing-have-one-winner.eedc0023",
+    "recorded_at": "2026-12-28T14:54:45+00:00",
+    "winners": {
+        "confirmed": 7,
+        "cancelled": 3
+    },
+    "rounds": [
+        {
+            "blocked_at_release": 20,
+            "final_status": "confirmed",
+            "stock": 3,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "confirmed",
+            "stock": 3,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "confirmed",
+            "stock": 3,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "confirmed",
+            "stock": 3,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "cancelled",
+            "stock": 5,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "cancelled",
+            "stock": 5,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "confirmed",
+            "stock": 3,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "confirmed",
+            "stock": 3,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "confirmed",
+            "stock": 3,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        },
+        {
+            "blocked_at_release": 20,
+            "final_status": "cancelled",
+            "stock": 5,
+            "outcomes": {
+                "200": 1,
+                "409 invalid_transition": 19
+            }
+        }
+    ]
+}

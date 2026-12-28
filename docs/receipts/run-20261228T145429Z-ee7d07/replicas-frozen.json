@@ -1,0 +1,76 @@
+{
+    "trace_id": "run-20261228T145429Z-ee7d07.test-writes-are-unaffected-and-eventual-reads-still-reach-the-p.fbd82287",
+    "recorded_at": "2026-12-28T14:54:58+00:00",
+    "responses": [
+        {
+            "status": 201,
+            "error": null,
+            "order": "01MAYJB9GV2VW9WRXQZKQWC990",
+            "replayed": "false",
+            "transactions": 1,
+            "served_by": "db-primary=8",
+            "started_ms": 0,
+            "finished_ms": 10.3
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=3",
+            "started_ms": 10.5,
+            "finished_ms": 8066.9
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=3",
+            "started_ms": 10.5,
+            "finished_ms": 8068.5
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=3",
+            "started_ms": 10.5,
+            "finished_ms": 8067.2
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=3",
+            "started_ms": 10.5,
+            "finished_ms": 8068.4
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=3",
+            "started_ms": 10.5,
+            "finished_ms": 8068.7
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=3",
+            "started_ms": 10.5,
+            "finished_ms": 8067.4
+        }
+    ]
+}
