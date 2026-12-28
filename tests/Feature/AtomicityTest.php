@@ -37,15 +37,22 @@ final class AtomicityTest extends TestCase
         $this->receipt('atomicity-shortage', ['response' => $response->json(), 'database' => $this->databaseState([$plenty, $scarce])]);
     }
 
-    /** @param Closure(): void $inject */
+    /** @param Closure(Closure(): never): void $inject arranges for the given failure to happen */
     #[DataProvider('failurePoints')]
     public function test_an_exception_during_creation_rolls_everything_back(Closure $inject): void
     {
         [$customer, $a, $b] = [$this->customer(), $this->product(stock: 10), $this->product(stock: 10)];
 
-        $inject();
-        $this->submit($customer, [$a => 1, $b => 2])->assertStatus(500);
+        $failures = 0;
+        $inject(function () use (&$failures): never {
+            $failures++;
+
+            throw new RuntimeException('Injected failure');
+        });
+        $this->submit($customer, [$a => 1, $b => 2])->assertStatus(500)->assertJsonPath('error.code', 'internal_error');
+        $this->assertSame(1, $failures, 'The injected failure is what caused the 500.');
         $this->assertNothingWritten([$a => 10, $b => 10]);
+        $this->assertSame(0, (int) Cluster::value(Cluster::PRIMARY, 'SELECT COUNT(*) FROM idempotency_keys WHERE user_id = ?', [$customer->id]));
 
         // The key was rolled back too, so the same request now succeeds.
         $this->refreshApplication();
@@ -53,20 +60,20 @@ final class AtomicityTest extends TestCase
         $this->assertSame([$a => 9, $b => 8], $this->databaseState([$a, $b])['stock']);
     }
 
-    /** @return array<string, array{Closure(): void}> */
+    /** @return array<string, array{Closure(Closure(): never): void}> */
     public static function failurePoints(): array
     {
         return [
-            'after the first of two products was reserved' => [function (): void {
+            'after the first of two products was reserved' => [function (Closure $fail): void {
                 $count = 0;
-                StockMovement::creating(function () use (&$count): void {
+                StockMovement::creating(function () use (&$count, $fail): void {
                     if (++$count === 2) {
-                        throw new RuntimeException('Injected failure');
+                        $fail();
                     }
                 });
             }],
-            'in the last step, storing the response' => [function (): void {
-                IdempotencyKey::updating(fn () => throw new RuntimeException('Injected failure'));
+            'in the last step, storing the response' => [function (Closure $fail): void {
+                IdempotencyKey::updating(fn () => $fail());
             }],
         ];
     }
@@ -84,8 +91,10 @@ final class AtomicityTest extends TestCase
             }
         });
 
-        $this->postJson("/api/orders/{$id}/cancel", headers: ['Authorization' => "Bearer {$customer->token}"])->assertStatus(500);
+        $request = $this->request($customer, 'POST', "/api/orders/{$id}/cancel");
+        $this->postJson($request->path, [], $request->headers)->assertStatus(500);
 
+        $this->assertSame(2, $count, 'The injected failure is what caused the 500.');
         $this->assertSame(['pending' => 1], $before['orders']);
         $this->assertSame($before, $this->databaseState([$a, $b]));
     }
@@ -108,8 +117,5 @@ final class AtomicityTest extends TestCase
             'stock' => $expectedStock, 'orders' => [], 'order_items' => 0,
             'units_reserved' => 0, 'units_released' => 0, 'idempotency_keys' => 0,
         ], $this->databaseState(array_keys($expectedStock)));
-
-        $this->assertSame(0, (int) Cluster::value(Cluster::PRIMARY,
-            'SELECT COUNT(*) FROM idempotency_keys WHERE order_id IS NULL OR response_body IS NULL'));
     }
 }

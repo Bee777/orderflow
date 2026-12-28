@@ -42,7 +42,8 @@ final class IdempotencyRaceTest extends TestCase
     public function test_two_payloads_racing_for_one_key_create_one_order(): void
     {
         [$customer, $product] = [$this->customer(), $this->product(stock: 50)];
-        $requests = array_map(fn (int $i) => $this->orderRequest($customer, [$product => 1 + $i % 2], 'same-key'), range(1, 20));
+        $quantities = array_map(fn (int $i) => 1 + $i % 2, range(1, 20));
+        $requests = array_map(fn (int $quantity) => $this->orderRequest($customer, [$product => $quantity], 'same-key'), $quantities);
 
         $lock = RowLock::onProduct($product);
         $responses = HttpClient::parallelBehind($lock, $requests);
@@ -53,8 +54,20 @@ final class IdempotencyRaceTest extends TestCase
         ]);
 
         $this->assertSame(['201' => 10, '422 idempotency_key_reused' => 10], $this->outcomes($responses));
-        $this->assertSame(['pending' => 1], $state['orders']);
-        $this->assertSame(50 - $state['units_reserved'], $state['stock'][$product]);
+        $this->assertSame([['pending' => 1], 1], [$state['orders'], $state['idempotency_keys']]);
+
+        // Success goes only to the payload that was stored, never to the other.
+        $winner = $state['units_reserved'];
+        $this->assertSame(50 - $winner, $state['stock'][$product]);
+
+        foreach ($responses as $i => $response) {
+            $this->assertSame($quantities[$i] === $winner ? 201 : 422, $response->status);
+        }
+
+        $successes = array_filter($responses, fn (ApiResponse $r) => $r->status === 201);
+        $this->assertCount(1, array_unique(array_map(fn (ApiResponse $r) => $r->body, $successes)));
+        $this->assertCount(1, array_filter($successes, fn (ApiResponse $r) => $r->header('Idempotency-Replayed') === 'false'));
+        $this->assertSame($winner, array_values($successes)[0]->json('data.items')[0]['quantity']);
     }
 
     /**
@@ -78,7 +91,10 @@ final class IdempotencyRaceTest extends TestCase
 
         $this->assertSame(['201' => 1, '422 idempotency_key_reused' => 19], $this->outcomes($responses));
         $this->assertSame([['pending' => 1], 1, 1], [$state['orders'], $state['units_reserved'], $state['idempotency_keys']]);
-        $this->assertSame(99, array_sum($state['stock']));
+
+        // The unit was taken from the product that the successful request named.
+        $winner = $products[array_search(201, array_map(fn (ApiResponse $r) => $r->status, $responses), true)];
+        $this->assertSame([$winner => 4] + array_fill_keys($products, 5), [$winner => $state['stock'][$winner]] + $state['stock']);
     }
 
     /**

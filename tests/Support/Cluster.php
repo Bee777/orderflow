@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use PDO;
+use PDOException;
 use RuntimeException;
 
 /** Direct access to the three test servers, bypassing the application. */
@@ -47,16 +48,52 @@ final class Cluster
     }
 
     /**
-     * Transactions on the primary that are blocked on a row lock right now.
+     * Transactions on the primary that wait for the given connection, directly
+     * or behind another waiter. Unrelated lock waits do not count.
      *
-     * InnoDB caches this view and refreshes it only after 100 ms without a
+     * InnoDB caches these views and refreshes them only after 100 ms without a
      * read. Polling faster returns the same old answer forever, so pause first.
      */
-    public static function waitingTransactions(): int
+    public static function blockedBehind(int $connectionId): int
     {
         usleep(150_000);
 
-        return (int) self::value(self::PRIMARY, "SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'");
+        $waits = self::query(self::PRIMARY, 'SELECT w.requesting_trx_id AS waiter, w.blocking_trx_id AS blocker, t.trx_mysql_thread_id AS blocker_connection
+            FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX t ON t.trx_id = w.blocking_trx_id');
+        $blocked = [];
+
+        do {
+            $before = count($blocked);
+
+            foreach ($waits as $wait) {
+                if ((int) $wait['blocker_connection'] === $connectionId || isset($blocked[$wait['blocker']])) {
+                    $blocked[$wait['waiter']] = true;
+                }
+            }
+        } while (count($blocked) > $before);
+
+        return count($blocked);
+    }
+
+    public static function connectionId(PDO $connection): int
+    {
+        $statement = $connection->prepare('SELECT CONNECTION_ID()');
+        $statement->execute();
+
+        return (int) $statement->fetchColumn();
+    }
+
+    /** The error a server gives the application account for a write, or null. */
+    public static function writeError(string $host): ?int
+    {
+        try {
+            // Matches no row, so nothing could change even if this were allowed.
+            self::connectAsApp($host)->prepare('UPDATE products SET stock = 0 WHERE id = 0')->execute();
+        } catch (PDOException $e) {
+            return $e->errorInfo[1] ?? null;
+        }
+
+        return null;
     }
 
     public static function deadlocks(): int
@@ -64,10 +101,14 @@ final class Cluster
         return (int) self::query(self::PRIMARY, "SHOW GLOBAL STATUS LIKE 'Innodb_deadlocks'")[0]['Value'];
     }
 
-    /** Real lag: replicas keep receiving changes but stop applying them. */
-    public static function pauseReplication(): void
+    /**
+     * Real lag: replicas keep receiving changes but stop applying them.
+     *
+     * @param  list<string>  $replicas
+     */
+    public static function pauseReplication(array $replicas = self::REPLICAS): void
     {
-        foreach (self::REPLICAS as $replica) {
+        foreach ($replicas as $replica) {
             self::query($replica, 'STOP REPLICA SQL_THREAD');
         }
     }
@@ -79,12 +120,16 @@ final class Cluster
         }
     }
 
-    /** Block until both replicas have applied everything now on the primary. */
-    public static function waitForReplicas(int $timeoutSeconds = 10): string
+    /**
+     * Block until the replicas have applied everything now on the primary.
+     *
+     * @param  list<string>  $replicas
+     */
+    public static function waitForReplicas(array $replicas = self::REPLICAS, int $timeoutSeconds = 10): string
     {
         $position = (string) self::value(self::PRIMARY, 'SELECT @@gtid_binlog_pos');
 
-        foreach (self::REPLICAS as $replica) {
+        foreach ($replicas as $replica) {
             if ((int) self::value($replica, 'SELECT MASTER_GTID_WAIT(?, ?)', [$position, $timeoutSeconds]) !== 0) {
                 throw new RuntimeException("{$replica} did not reach {$position} within {$timeoutSeconds}s.");
             }
@@ -121,11 +166,16 @@ final class Cluster
 
     private static function connect(string $host, string $user, string $password): PDO
     {
-        return new PDO(
+        DisposableDatabaseGuard::approve();
+
+        $connection = new PDO(
             "mysql:host={$host};dbname=".getenv('DB_DATABASE').';charset=utf8mb4',
             (string) getenv($user),
             (string) getenv($password),
             [PDO::ATTR_TIMEOUT => 2, PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
         );
+        DisposableDatabaseGuard::approveConnection($host, $connection);
+
+        return $connection;
     }
 }

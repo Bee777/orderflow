@@ -3,14 +3,15 @@
 namespace Tests\Support;
 
 use PDO;
+use RuntimeException;
 
 /** Holds a real row lock on the primary until released. */
 final class RowLock
 {
-    /** How many requests the primary reported as blocked just before release. */
-    public int $blockedAtRelease = 0;
+    /** How many requests waited for this lock, as reported by the primary. */
+    public ?int $blockedAtRelease = null;
 
-    private function __construct(private readonly PDO $connection) {}
+    private function __construct(private readonly PDO $connection, public readonly int $connectionId) {}
 
     public static function onProduct(int $id): self
     {
@@ -29,15 +30,22 @@ final class RowLock
 
     public function release(): void
     {
-        $this->connection->rollBack();
+        if ($this->connection->inTransaction()) {
+            $this->connection->rollBack();
+        }
     }
 
     private static function acquire(string $sql, int|string $id): self
     {
         $connection = Cluster::connectAsApp();
         $connection->beginTransaction();
-        $connection->prepare($sql)->execute([$id]);
+        $statement = $connection->prepare($sql);
+        $statement->execute([$id]);
 
-        return new self($connection);
+        if ($statement->fetchColumn() === false) {
+            throw new RuntimeException("There is no row {$id} to lock.");
+        }
+
+        return new self($connection, Cluster::connectionId($connection));
     }
 }

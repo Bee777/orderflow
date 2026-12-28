@@ -12,6 +12,10 @@ use PDOException;
  * Settings alone are not trusted: each server must also hold a marker matching
  * a random token. Only docker/mariadb/init-users.sh writes that marker, only
  * while creating the volume of the orderflow-test project.
+ *
+ * tests/bootstrap.php runs the whole check first. HttpClient and Scenario
+ * require it again, and Cluster verifies every connection it opens, so another
+ * PHPUnit configuration cannot skip it.
  */
 final readonly class DisposableDatabaseGuard
 {
@@ -28,45 +32,27 @@ final readonly class DisposableDatabaseGuard
      * @param  array<string, string>  $env
      * @param  Closure(string): (array{database: string, marker: string|null}|null)  $inspect  null: host unreachable
      */
-    public function __construct(private array $env, private Closure $inspect) {}
+    public function __construct(
+        private array $env,
+        private Closure $inspect,
+        private string $configCache = __DIR__.'/../../bootstrap/cache/config.php',
+    ) {}
 
-    public static function fromEnvironment(): self
+    /** Check everything once per process. */
+    public static function approve(): void
     {
-        $env = getenv();
+        static $approved = false;
 
-        return new self($env, function (string $host) use ($env): ?array {
-            ini_set('mysqlnd.net_read_timeout', '2');
-
-            try {
-                $pdo = new PDO(
-                    "mysql:host={$host};dbname={$env['DB_DATABASE']}",
-                    $env['DB_APP_USER'],
-                    $env['DB_APP_PASSWORD'] ?? '',
-                    [PDO::ATTR_TIMEOUT => 2],
-                );
-            } catch (PDOException $e) {
-                // Only "cannot connect" (2002) and "never answered" (2006) count
-                // as unreachable. Denied access, for example, is a reason to stop.
-                return in_array($e->getCode(), [2002, 2006], true) ? null : throw new UnsafeDatabase("{$host}: {$e->getMessage()}");
-            }
-
-            try {
-                $marker = self::value($pdo, 'SELECT token_hash FROM orderflow_disposable_marker');
-            } catch (PDOException) {
-                $marker = null;
-            }
-
-            return ['database' => (string) self::value($pdo, 'SELECT DATABASE()'), 'marker' => $marker];
-        });
+        if (! $approved) {
+            self::fromEnvironment()->assertSafe();
+            $approved = true;
+        }
     }
 
-    private static function value(PDO $pdo, string $sql): ?string
+    /** Check one open connection before anything is done with it. */
+    public static function approveConnection(string $host, PDO $connection): void
     {
-        $statement = $pdo->prepare($sql);
-        $statement->execute();
-        $value = $statement->fetchColumn();
-
-        return is_string($value) ? $value : null;
+        self::fromEnvironment()->assertServer($host, self::identify($connection));
     }
 
     public function assertSafe(): void
@@ -79,39 +65,86 @@ final readonly class DisposableDatabaseGuard
             }
         }
 
-        $token = $this->env['ORDERFLOW_DISPOSABLE_TOKEN'] ?? '';
-
-        if (strlen($token) < 32) {
+        if (strlen($this->token()) < 32) {
             throw new UnsafeDatabase('ORDERFLOW_DISPOSABLE_TOKEN is missing or too short.');
         }
 
-        $this->assertDisposable('db-primary', $token, mustBeReachable: true);
+        // Laravel would use cached settings instead of the ones checked above.
+        if (file_exists($this->configCache)) {
+            throw new UnsafeDatabase('Laravel has a cached configuration, which may point elsewhere.');
+        }
 
-        // The outage tests run with replicas stopped, so those may be absent.
-        // One that does answer must still be the right one.
-        foreach (['db-replica-1', 'db-replica-2'] as $replica) {
-            $this->assertDisposable($replica, $token, mustBeReachable: false);
+        // Only bin/test sets this, only while it has stopped or frozen replicas.
+        $replicasMayBeDown = ($this->env['ORDERFLOW_REPLICAS_MAY_BE_DOWN'] ?? '') === 'yes';
+
+        foreach (['db-primary', 'db-replica-1', 'db-replica-2'] as $host) {
+            $server = ($this->inspect)($host);
+
+            if ($server !== null) {
+                $this->assertServer($host, $server);
+            } elseif ($host === 'db-primary' || ! $replicasMayBeDown) {
+                throw new UnsafeDatabase("{$host} cannot be reached, so it cannot be verified.");
+            }
         }
     }
 
-    private function assertDisposable(string $host, string $token, bool $mustBeReachable): void
+    /** @param array{database: string, marker: string|null} $server */
+    private function assertServer(string $host, array $server): void
     {
-        $server = ($this->inspect)($host);
-
-        if ($server === null) {
-            if ($mustBeReachable) {
-                throw new UnsafeDatabase("{$host} cannot be reached, so it cannot be verified.");
-            }
-
-            return;
-        }
-
         if ($server['database'] !== self::EXPECTED['DB_DATABASE']) {
             throw new UnsafeDatabase("{$host} serves database '{$server['database']}'.");
         }
 
-        if ($server['marker'] === null || ! hash_equals(hash('sha256', $token), $server['marker'])) {
+        if ($server['marker'] === null || ! hash_equals(hash('sha256', $this->token()), $server['marker'])) {
             throw new UnsafeDatabase("{$host} has no valid disposable-database marker.");
         }
+    }
+
+    private function token(): string
+    {
+        return $this->env['ORDERFLOW_DISPOSABLE_TOKEN'] ?? '';
+    }
+
+    private static function fromEnvironment(): self
+    {
+        $env = getenv();
+
+        return new self($env, function (string $host) use ($env): ?array {
+            ini_set('mysqlnd.net_read_timeout', '2');
+
+            try {
+                return self::identify(new PDO(
+                    "mysql:host={$host};dbname={$env['DB_DATABASE']}",
+                    $env['DB_APP_USER'],
+                    $env['DB_APP_PASSWORD'] ?? '',
+                    [PDO::ATTR_TIMEOUT => 2],
+                ));
+            } catch (PDOException $e) {
+                // Only "cannot connect" (2002) and "never answered" (2006) count
+                // as unreachable. Denied access, for example, is a reason to stop.
+                return in_array($e->getCode(), [2002, 2006], true) ? null : throw new UnsafeDatabase("{$host}: {$e->getMessage()}");
+            }
+        });
+    }
+
+    /** @return array{database: string, marker: string|null} */
+    private static function identify(PDO $connection): array
+    {
+        try {
+            $marker = self::value($connection, 'SELECT token_hash FROM orderflow_disposable_marker');
+        } catch (PDOException) {
+            $marker = null;
+        }
+
+        return ['database' => (string) self::value($connection, 'SELECT DATABASE()'), 'marker' => $marker];
+    }
+
+    private static function value(PDO $connection, string $sql): ?string
+    {
+        $statement = $connection->prepare($sql);
+        $statement->execute();
+        $value = $statement->fetchColumn();
+
+        return is_string($value) ? $value : null;
     }
 }

@@ -25,6 +25,18 @@ final class IdempotencyTest extends TestCase
         $this->assertSame(['cancelled' => 1], $this->databaseState([$a, $b])['orders']);
     }
 
+    public function test_a_replay_works_after_the_last_unit_was_sold(): void
+    {
+        [$customer, $product] = [$this->customer(), $this->product(stock: 1)];
+
+        $first = $this->placeOrder($customer, [$product => 1], 'key-1');
+        $this->assertSame(0, $this->stock($product));
+        $replay = $this->placeOrder($customer, [$product => 1], 'key-1');
+
+        $this->assertSame([201, $first->body], [$replay->status, $replay->body]);
+        $this->assertSame(0, $this->stock($product));
+    }
+
     public function test_a_conflicting_payload_is_rejected_and_changes_nothing(): void
     {
         [$customer, $product] = [$this->customer(), $this->product(stock: 5)];

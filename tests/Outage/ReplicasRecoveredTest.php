@@ -22,6 +22,7 @@ final class ReplicasRecoveredTest extends TestCase
             $this->assertSame(['Yes', 'Yes'], [$status[$replica]['io_thread'], $status[$replica]['sql_thread']]);
             $this->assertSame($position, $status[$replica]['applied_gtid']);
             $this->assertSame($expected, Cluster::checksums($replica));
+            $this->assertSame(1290, Cluster::writeError($replica), 'Still read-only after the restart.');
         }
 
         $this->assertSame('replica', $this->httpGet($this->customer(), '/api/orders')->json('meta.source'));

@@ -18,8 +18,9 @@ final class HttpClient
 
     /**
      * Start every request at once, wait until the primary reports that all of
-     * them are blocked on row locks, then release the lock they compete for.
-     * This proves the requests overlapped inside their transactions.
+     * them are blocked behind the given lock, then release it. This proves the
+     * requests overlapped inside their transactions. Anything less is an error,
+     * whatever the responses say.
      *
      * @param  list<ApiRequest>  $requests
      * @return list<ApiResponse>
@@ -27,25 +28,32 @@ final class HttpClient
     public static function parallelBehind(RowLock $lock, array $requests): array
     {
         $deadline = microtime(true) + self::ALL_BLOCKED_WITHIN_SECONDS;
-        $released = false;
+        $expected = count($requests);
 
-        return self::parallel($requests, function () use ($lock, $requests, $deadline, &$released): void {
-            if ($released) {
-                return;
-            }
+        try {
+            $responses = self::parallel($requests, function () use ($lock, $expected, $deadline): void {
+                if ($lock->blockedAtRelease !== null) {
+                    return;
+                }
 
-            $waiting = Cluster::waitingTransactions();
+                $blocked = Cluster::blockedBehind($lock->connectionId);
 
-            if ($waiting === count($requests)) {
-                $lock->blockedAtRelease = $waiting;
-                $lock->release();
-                $released = true;
-            } elseif (microtime(true) > $deadline) {
-                $lock->release();
+                if ($blocked === $expected) {
+                    $lock->blockedAtRelease = $blocked;
+                    $lock->release();
+                } elseif (microtime(true) > $deadline) {
+                    throw new RuntimeException("Only {$blocked} of {$expected} requests were blocked at the same time.");
+                }
+            });
+        } finally {
+            $lock->release();
+        }
 
-                throw new RuntimeException("Only {$waiting} of ".count($requests).' requests were blocked at the same time.');
-            }
-        });
+        if ($lock->blockedAtRelease === null) {
+            throw new RuntimeException('The requests finished without ever waiting for the lock.');
+        }
+
+        return $responses;
     }
 
     /**
@@ -97,7 +105,9 @@ final class HttpClient
     /** @param array<string, string>|null $received */
     private static function handle(ApiRequest $request, ?array &$received): CurlHandle
     {
-        $headers = ['Accept: application/json', 'Content-Type: application/json'];
+        DisposableDatabaseGuard::approve();
+
+        $headers = ['Accept: application/json', 'Content-Type: application/json', 'Expect:'];
 
         foreach ($request->headers as $name => $value) {
             $headers[] = "{$name}: {$value}";
@@ -125,8 +135,10 @@ final class HttpClient
             },
         ]);
 
-        if ($request->json !== null) {
-            curl_setopt($handle, CURLOPT_POSTFIELDS, json_encode($request->json, JSON_THROW_ON_ERROR));
+        $body = $request->rawBody ?? ($request->json === null ? null : json_encode($request->json, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+
+        if ($body !== null) {
+            curl_setopt($handle, CURLOPT_POSTFIELDS, $body);
         }
 
         return $handle;

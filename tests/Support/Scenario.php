@@ -18,6 +18,8 @@ trait Scenario
     #[Before]
     protected function startScenario(): void
     {
+        DisposableDatabaseGuard::approve();
+
         $test = strtolower((string) preg_replace('/[^A-Za-z0-9]+/', '-', $this->nameWithDataSet()));
 
         $this->trace = substr(self::runId().'.'.trim($test, '-'), 0, 91).'.'.bin2hex(random_bytes(4));
@@ -113,8 +115,9 @@ trait Scenario
             'orders' => array_column(Cluster::query(Cluster::PRIMARY,
                 'SELECT status, COUNT(*) AS n FROM orders WHERE trace_id = ? GROUP BY status ORDER BY status', [$this->trace]), 'n', 'status'),
             'order_items' => $count('SELECT COUNT(*) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.trace_id = ?'),
-            'units_reserved' => $count("SELECT COALESCE(-SUM(quantity), 0) FROM stock_movements WHERE type = 'reserve' AND trace_id = ?"),
-            'units_released' => $count("SELECT COALESCE(SUM(quantity), 0) FROM stock_movements WHERE type = 'release' AND trace_id = ?"),
+            // By order, so that a movement written under another trace id counts too.
+            'units_reserved' => $count("SELECT COALESCE(-SUM(m.quantity), 0) FROM stock_movements m JOIN orders o ON o.id = m.order_id WHERE m.type = 'reserve' AND o.trace_id = ?"),
+            'units_released' => $count("SELECT COALESCE(SUM(m.quantity), 0) FROM stock_movements m JOIN orders o ON o.id = m.order_id WHERE m.type = 'release' AND o.trace_id = ?"),
             'idempotency_keys' => $count('SELECT COUNT(*) FROM idempotency_keys k JOIN orders o ON o.id = k.order_id WHERE o.trace_id = ?'),
         ];
     }

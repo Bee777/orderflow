@@ -27,10 +27,19 @@ final class DisposableDatabaseGuardTest extends TestCase
         $this->guard()->assertSafe();
     }
 
-    public function test_stopped_replicas_are_accepted(): void
+    public function test_stopped_replicas_are_accepted_only_during_outage_tests(): void
     {
-        $this->expectNotToPerformAssertions();
-        $this->guard(servers: ['db-replica-1' => null, 'db-replica-2' => null])->assertSafe();
+        $down = ['db-replica-1' => null, 'db-replica-2' => null];
+        $this->guard(['ORDERFLOW_REPLICAS_MAY_BE_DOWN' => 'yes'], $down)->assertSafe();
+
+        $this->expectException(UnsafeDatabase::class);
+        $this->guard(servers: $down)->assertSafe();
+    }
+
+    public function test_a_cached_laravel_configuration_is_refused(): void
+    {
+        $this->expectException(UnsafeDatabase::class);
+        $this->guard(configCache: __FILE__)->assertSafe();
     }
 
     /** @param array<string, string> $env */
@@ -84,13 +93,14 @@ final class DisposableDatabaseGuardTest extends TestCase
      * @param  array<string, string>  $env
      * @param  array<string, array{database: string, marker: string|null}|null>  $servers
      */
-    private function guard(array $env = [], array $servers = []): DisposableDatabaseGuard
+    private function guard(array $env = [], array $servers = [], string $configCache = '/nonexistent'): DisposableDatabaseGuard
     {
         $safe = ['database' => 'orderflow_test_disposable', 'marker' => hash('sha256', self::TOKEN)];
 
         return new DisposableDatabaseGuard(
             [...self::SAFE, ...$env],
             fn (string $host) => array_key_exists($host, $servers) ? $servers[$host] : $safe,
+            $configCache,
         );
     }
 }

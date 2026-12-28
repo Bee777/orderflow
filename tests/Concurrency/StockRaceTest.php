@@ -59,6 +59,35 @@ final class StockRaceTest extends TestCase
         $this->assertSame(0, $deadlocks);
     }
 
+    /** Creating locks products only; cancelling locks an order, then products. */
+    public function test_creating_and_cancelling_the_same_products_do_not_deadlock(): void
+    {
+        [$customer, $a, $b] = [$this->customer(), $this->product(stock: 50), $this->product(stock: 50)];
+        $existing = array_map(fn () => $this->placeOrder($customer, [$a => 1, $b => 2])->json('data.id'), range(1, 10));
+        $requests = [
+            ...array_map(fn (string $id) => $this->request($customer, 'POST', "/api/orders/{$id}/cancel"), $existing),
+            ...array_map(fn (int $i) => $this->orderRequest($customer, $i % 2 === 0 ? [$a => 1, $b => 1] : [$b => 1, $a => 1]), range(1, 10)),
+        ];
+        $deadlocksBefore = Cluster::deadlocks();
+
+        $lock = RowLock::onProduct($a);
+        $responses = HttpClient::parallelBehind($lock, $requests);
+
+        $deadlocks = Cluster::deadlocks() - $deadlocksBefore;
+        $state = $this->databaseState([$a, $b]);
+        $this->receipt('create-cancel-overlap', [
+            'blocked_at_release' => $lock->blockedAtRelease, 'outcomes' => $this->outcomes($responses), 'deadlocks' => $deadlocks,
+            'database' => $state, 'responses' => $this->describe($responses),
+        ]);
+
+        $this->assertSame(['200' => 10, '201' => 10], $this->outcomes($responses));
+        $this->assertSame(0, $deadlocks);
+        $this->assertSame([
+            'stock' => [$a => 40, $b => 40], 'orders' => ['cancelled' => 10, 'pending' => 10], 'order_items' => 40,
+            'units_reserved' => 50, 'units_released' => 30, 'idempotency_keys' => 20,
+        ], $state);
+    }
+
     /** @param list<ApiResponse> $responses */
     private function assertExactlyFiveSold(int $product, array $responses, string $receipt, ?int $blocked = null): void
     {

@@ -3,6 +3,8 @@
 namespace Tests\Concurrency;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ApiResponse;
+use Tests\Support\Cluster;
 use Tests\Support\HttpClient;
 use Tests\Support\RowLock;
 use Tests\Support\Scenario;
@@ -44,21 +46,25 @@ final class StatusRaceTest extends TestCase
             $product = $this->product(stock: 5);
             $id = $this->placeOrder($customer, [$product => 2])->json('data.id');
 
+            // Alternate who is sent first, so that each side can win.
+            $actions = array_map(fn (int $i) => ($i + $round) % 2 === 0 ? 'cancel' : 'confirm', range(1, 20));
             $lock = RowLock::onOrder($id);
             $responses = HttpClient::parallelBehind($lock, array_map(
-                // Alternate who is sent first, so that each side can win.
-                fn (int $i) => ($i + $round) % 2 === 0
-                    ? $this->request($customer, 'POST', "/api/orders/{$id}/cancel")
-                    : $this->request($staff, 'POST', "/api/orders/{$id}/confirm"),
-                range(1, 20),
+                fn (string $action) => $this->request($action === 'cancel' ? $customer : $staff, 'POST', "/api/orders/{$id}/{$action}"),
+                $actions,
             ));
 
-            $status = $this->httpGet($customer, "/api/orders/{$id}")->json('data.status');
+            $winner = (int) array_search(200, array_map(fn (ApiResponse $r) => $r->status, $responses), true);
+            $status = Cluster::value(Cluster::PRIMARY, 'SELECT status FROM orders WHERE public_id = ?', [$id]);
+            $released = (int) Cluster::value(Cluster::PRIMARY,
+                "SELECT COUNT(*) FROM stock_movements m JOIN orders o ON o.id = m.order_id WHERE o.public_id = ? AND m.type = 'release'", [$id]);
             $rounds[] = ['blocked_at_release' => $lock->blockedAtRelease, 'final_status' => $status, 'stock' => $this->stock($product), 'outcomes' => $this->outcomes($responses)];
 
             $this->assertSame(['200' => 1, '409 invalid_transition' => 19], $this->outcomes($responses));
-            $this->assertContains($status, ['confirmed', 'cancelled']);
-            $this->assertSame($status === 'cancelled' ? 5 : 3, $this->stock($product));
+            // The request that got the 200 is the one the database followed.
+            $this->assertSame($actions[$winner] === 'cancel' ? 'cancelled' : 'confirmed', $status);
+            $this->assertSame($status, $responses[$winner]->json('data.status'));
+            $this->assertSame($status === 'cancelled' ? [5, 1] : [3, 0], [$this->stock($product), $released]);
         }
 
         $this->receipt('confirm-cancel-race', ['winners' => array_count_values(array_column($rounds, 'final_status')), 'rounds' => $rounds]);

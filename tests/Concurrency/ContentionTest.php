@@ -2,10 +2,13 @@
 
 namespace Tests\Concurrency;
 
+use App\Models\StockMovement;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Support\Cluster;
 use Tests\Support\HttpClient;
 use Tests\Support\RowLock;
@@ -24,6 +27,7 @@ final class ContentionTest extends TestCase
         // InnoDB kills the transaction that changed less. Give the rival many
         // changes, so that the request is the victim.
         $rival = Cluster::connectAsApp();
+        $rivalId = Cluster::connectionId($rival);
         $rival->beginTransaction();
         $change = $rival->prepare('UPDATE products SET name = ? WHERE id = ?');
 
@@ -37,8 +41,8 @@ final class ContentionTest extends TestCase
         // The request locks $a, then waits for $b. Taking $a now closes the cycle.
         $done = false;
         $response = HttpClient::parallel([$this->orderRequest($this->customer(), [$a => 1, $b => 1])],
-            function () use ($rival, $lock, $a, &$done): void {
-                if (! $done && Cluster::waitingTransactions() === 1) {
+            function () use ($rival, $rivalId, $lock, $a, &$done): void {
+                if (! $done && Cluster::blockedBehind($rivalId) === 1) {
                     $lock->execute([$a]);
                     $rival->rollBack();
                     $done = true;
@@ -82,5 +86,62 @@ final class ContentionTest extends TestCase
         $this->postJson($request->path, $request->json, $request->headers)->assertStatus(201);
         $this->assertSame(4, $this->stock($product));
         $this->receipt('contention-503', ['attempts' => $attemptsUntil503, 'response' => $response->json(), 'stock_after_retry' => $this->stock($product)]);
+    }
+
+    /** The other two writes give up just as cleanly. */
+    #[DataProvider('statusChanges')]
+    public function test_a_status_change_that_never_gets_the_lock_ends_with_503(string $action, string $finalStatus): void
+    {
+        [$customer, $staff, $product] = [$this->customer(), $this->staff(), $this->product(stock: 5)];
+        $id = $this->placeOrder($customer, [$product => 1])->json('data.id');
+        $request = $this->request($staff, 'POST', "/api/orders/{$id}/{$action}");
+        $before = $this->databaseState([$product]);
+
+        DB::connection('primary')->statement('SET SESSION innodb_lock_wait_timeout = 0');
+        $attempts = 0;
+        Event::listen(TransactionBeginning::class, function () use (&$attempts): void {
+            $attempts++;
+        });
+
+        $lock = RowLock::onOrder($id);
+        $this->postJson($request->path, [], $request->headers)->assertStatus(503)->assertJsonPath('error.code', 'busy');
+        $lock->release();
+
+        $this->assertSame(5, $attempts);
+        $this->assertSame($before, $this->databaseState([$product]));
+
+        $this->postJson($request->path, [], $request->headers)->assertOk()->assertJsonPath('data.status', $finalStatus);
+    }
+
+    /** @return list<array{string, string}> */
+    public static function statusChanges(): array
+    {
+        return [['cancel', 'cancelled'], ['confirm', 'confirmed']];
+    }
+
+    /**
+     * The real deadlock above hits before anything but locks exists. Here the
+     * order and one reservation are already written when the attempt fails.
+     */
+    public function test_a_retry_after_partial_work_commits_the_order_once(): void
+    {
+        [$customer, $a, $b] = [$this->customer(), $this->product(stock: 5), $this->product(stock: 5)];
+        $request = $this->orderRequest($customer, [$a => 1, $b => 1]);
+
+        $movements = 0;
+        StockMovement::creating(function () use (&$movements): void {
+            if (++$movements === 2) {
+                throw new RuntimeException('Deadlock found when trying to get lock (simulated)');
+            }
+        });
+
+        $response = $this->postJson($request->path, $request->json, $request->headers)->assertStatus(201);
+
+        $this->assertSame(4, $movements, 'Two in the failed attempt, two in the next.');
+        $this->assertSame([
+            'stock' => [$a => 4, $b => 4], 'orders' => ['pending' => 1], 'order_items' => 2,
+            'units_reserved' => 2, 'units_released' => 0, 'idempotency_keys' => 1,
+        ], $this->databaseState([$a, $b]));
+        $this->assertSame(200, $this->httpGet($customer, '/api/orders/'.$response->json('data.id'))->status);
     }
 }

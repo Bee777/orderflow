@@ -49,16 +49,15 @@ final class DatabaseSafeguardsTest extends TestCase
     public function test_replicas_refuse_writes_from_the_application_account(): void
     {
         foreach (Cluster::REPLICAS as $replica) {
-            // Matches no row, so nothing could change even if this were allowed.
-            $this->assertRefused(1290, 'UPDATE products SET stock = 0 WHERE id = ?', [0], $replica);
+            $this->assertSame(1290, Cluster::writeError($replica));
         }
     }
 
     /** @param list<int|string> $params */
-    private function assertRefused(int $errorCode, string $sql, array $params, string $host = Cluster::PRIMARY): void
+    private function assertRefused(int $errorCode, string $sql, array $params): void
     {
         try {
-            Cluster::connectAsApp($host)->prepare($sql)->execute($params);
+            Cluster::connectAsApp()->prepare($sql)->execute($params);
         } catch (PDOException $e) {
             $this->assertSame($errorCode, $e->errorInfo[1] ?? null, $e->getMessage());
 
