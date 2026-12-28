@@ -4,15 +4,18 @@ namespace Tests\Replication;
 
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
-use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use Tests\Support\ApiResponse;
+use Tests\Support\AppTestCase;
 use Tests\Support\Cluster;
 use Tests\Support\PausesReplication;
 use Tests\Support\Scenario;
 
 /** Acceptance A8, with replication really paused on both replicas. */
-final class ReplicaLagTest extends TestCase implements PausesReplication
+final class ReplicaLagTest extends AppTestCase implements PausesReplication
 {
     use Scenario;
 
@@ -52,8 +55,9 @@ final class ReplicaLagTest extends TestCase implements PausesReplication
                 $this->assertSame($stale, $observe($response), $name);
                 $this->assertSame(['consistency' => 'eventual', 'source' => 'replica', 'may_be_stale' => true], $meta, $name);
 
-                [$replica] = array_values(array_diff(array_keys($response->servedBy()), [Cluster::PRIMARY]));
-                $staleAnswers[$name][$replica] = $response->json();
+                $replicas = array_values(array_diff(array_keys($response->servedBy()), [Cluster::PRIMARY]));
+                $this->assertCount(1, $replicas, 'Otherwise the answer cannot be attributed.');
+                $staleAnswers[$name][$replicas[0]] = $response->json();
             }
 
             $this->assertEqualsCanonicalizing(Cluster::REPLICAS, array_keys($staleAnswers[$name] ?? []), $name);
@@ -126,6 +130,8 @@ final class ReplicaLagTest extends TestCase implements PausesReplication
             }
         });
 
+        config(['logging.default' => 'memory', 'logging.channels.memory' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+
         $drops = 0;
 
         for ($i = 0; $i < 60 && $drops < 8; $i++) {
@@ -145,6 +151,14 @@ final class ReplicaLagTest extends TestCase implements PausesReplication
         }
 
         $this->assertSame(8, $drops);
+
+        // The warnings about it must not contain the query or its values.
+        $log = Log::getLogger();
+        $this->assertInstanceOf(Logger::class, $log);
+        $handler = $log->getHandlers()[0];
+        $this->assertInstanceOf(TestHandler::class, $handler);
+        $this->assertCount(8, $handler->getRecords());
+        $this->assertStringNotContainsString('select', (string) json_encode($handler->getRecords()));
     }
 
     /**

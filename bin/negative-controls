@@ -44,7 +44,7 @@ cancel=test_20_simultaneous_cancellations_restore_stock_once
 lag=test_strong_reads_stay_correct_while_replicas_lag_and_then_converge
 
 build_images
-bin/stack test up -d --wait --wait-timeout 90 2>/dev/null
+start_stack
 
 phpunit "/::($oversell|$one_key|$cancel|$lag)\$/" >"$receipts/baseline.txt" || true
 grep -qE '^OK \(4 tests' "$receipts/baseline.txt" || { echo "The unmodified code must pass first:" >&2; cat "$receipts/baseline.txt" >&2; exit 1; }

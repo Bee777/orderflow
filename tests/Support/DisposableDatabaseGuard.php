@@ -14,8 +14,8 @@ use PDOException;
  * while creating the volume of the orderflow-test project.
  *
  * tests/bootstrap.php runs the whole check first. HttpClient and Scenario
- * require it again, and Cluster verifies every connection it opens, so another
- * PHPUnit configuration cannot skip it.
+ * require it again, Cluster verifies every connection it opens, and AppTestCase
+ * verifies Laravel's own. Another PHPUnit configuration cannot skip that.
  */
 final readonly class DisposableDatabaseGuard
 {
@@ -53,6 +53,29 @@ final readonly class DisposableDatabaseGuard
     public static function approveConnection(string $host, PDO $connection): void
     {
         self::fromEnvironment()->assertServer($host, self::identify($connection));
+    }
+
+    /**
+     * The settings Laravel really resolved, from whatever source.
+     *
+     * @param  array<string, mixed>  $database  its "database" configuration
+     */
+    public static function approveLaravel(array $database): void
+    {
+        $hosts = ['primary' => 'db-primary', 'replica-1' => 'db-replica-1', 'replica-2' => 'db-replica-2'];
+
+        if ($database['default'] !== 'primary' || $database['replicas'] !== ['replica-1', 'replica-2']) {
+            throw new UnsafeDatabase('Laravel uses unexpected database connections.');
+        }
+
+        foreach ($hosts as $name => $host) {
+            $connection = $database['connections'][$name] ?? [];
+            $actual = [$connection['host'] ?? null, $connection['port'] ?? null, $connection['database'] ?? null, $connection['url'] ?? null];
+
+            if ($actual !== [$host, 3306, self::EXPECTED['DB_DATABASE'], null]) {
+                throw new UnsafeDatabase("Laravel's '{$name}' connection points to ".json_encode($actual).'.');
+            }
+        }
     }
 
     public function assertSafe(): void

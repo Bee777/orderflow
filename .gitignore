@@ -1,6 +1,6 @@
 /vendor
 /receipts
-/docker/env/*.env
+/docker/env/
 .env
 .env.*
 *.log

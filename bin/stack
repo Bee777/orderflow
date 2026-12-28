@@ -15,5 +15,7 @@ env_file="docker/env/$name.env"
 # inherited DB_DATABASE or COMPOSE_FILE cannot redirect the project.
 while IFS='=' read -r key _; do unset "$key"; done <"$env_file"
 unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES
+# Not in dev.env, so the loop above misses them there.
+unset DB_TEST_ADMIN_USER DB_TEST_ADMIN_PASSWORD ORDERFLOW_DISPOSABLE_TOKEN
 
 exec docker compose --project-name "orderflow-$name" --env-file "$env_file" -f compose.yaml "$@"

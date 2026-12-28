@@ -4,18 +4,18 @@ namespace Tests\Concurrency;
 
 use App\Models\StockMovement;
 use Illuminate\Database\Events\TransactionBeginning;
-use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\AppTestCase;
 use Tests\Support\Cluster;
 use Tests\Support\HttpClient;
 use Tests\Support\RowLock;
 use Tests\Support\Scenario;
 
 /** Acceptance A7: deadlocks are retried, and retries end. */
-final class ContentionTest extends TestCase
+final class ContentionTest extends AppTestCase
 {
     use Scenario;
 

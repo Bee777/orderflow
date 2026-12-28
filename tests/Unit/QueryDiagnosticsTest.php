@@ -5,13 +5,13 @@ namespace Tests\Unit;
 use App\Support\QueryDiagnostics;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
-use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use PDO;
 use PDOException;
+use Tests\Support\AppTestCase;
 
-final class QueryDiagnosticsTest extends TestCase
+final class QueryDiagnosticsTest extends AppTestCase
 {
     /** The query has already succeeded. Failing to name its server must not undo that. */
     public function test_a_failed_server_lookup_does_not_break_the_request(): void

@@ -16,11 +16,12 @@ secret() {
 
 write_env() {
     local name=$1 app_env=$2 port=$3 database=$4
-    local file="docker/env/$name.env" draft="docker/env/$name.draft.env" value key account
+    local file="docker/env/$name.env" draft value key account
     if [ -e "$file" ]; then echo "keeping existing $file"; return; fi
 
     value=$(openssl rand -base64 32)
     [ "${#value}" -eq 44 ] || { echo "openssl returned no usable key" >&2; return 1; }
+    draft=$(mktemp docker/env/draft.XXXXXX)
     cat >"$draft" <<END
 APP_ENV=$app_env
 APP_KEY=base64:$value
@@ -42,9 +43,10 @@ END
         echo "ORDERFLOW_DISPOSABLE_TOKEN=$value" >>"$draft"
     fi
 
-    # Only a complete file gets the real name.
-    mv "$draft" "$file"
-    echo "created $file"
+    # Only a complete file gets the real name, and ln never replaces one that
+    # another bin/setup created in the meantime.
+    if ln "$draft" "$file" 2>/dev/null; then echo "created $file"; else echo "keeping existing $file"; fi
+    rm -f "$draft"
 }
 
 write_env dev local 18480 orderflow_dev

@@ -5,11 +5,11 @@ namespace Tests\Feature;
 use App\Models\IdempotencyKey;
 use App\Models\StockMovement;
 use Closure;
-use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\AppTestCase;
 use Tests\Support\Caller;
 use Tests\Support\Cluster;
 use Tests\Support\Scenario;
@@ -21,7 +21,7 @@ use Tests\Support\Scenario;
  * the test process. They still use real transactions on the real primary, and
  * the results are read through a separate connection.
  */
-final class AtomicityTest extends TestCase
+final class AtomicityTest extends AppTestCase
 {
     use Scenario;
 

@@ -5,6 +5,7 @@ for tool in docker git openssl patch; do
 done
 
 lock=receipts/.running
+approved=no
 
 # Two runs at once would pause each other's replicas.
 start_run() {
@@ -12,12 +13,16 @@ start_run() {
     receipts="receipts/$ORDERFLOW_RUN_ID"
     mkdir -p "$receipts"
 
-    if ! mkdir "$lock" 2>/dev/null && kill -0 "$(cat "$lock/pid" 2>/dev/null)" 2>/dev/null; then
-        echo "another test run (process $(cat "$lock/pid")) is using the orderflow-test project" >&2
+    # mkdir either creates the lock or fails, so only one run can win. A stale
+    # lock is never taken over: two runs could do that at the same moment.
+    if ! mkdir "$lock" 2>/dev/null; then
+        echo "another test run (process $(cat "$lock/pid" 2>/dev/null || echo unknown)) is using the orderflow-test project" >&2
+        echo "if it is no longer running: rm -r $lock" >&2
+        rmdir "$receipts"
         exit 75
     fi
-    echo $$ >"$lock/pid"
     trap finish_run EXIT
+    echo $$ >"$lock/pid"
 
     echo "Run $ORDERFLOW_RUN_ID"
     {
@@ -29,6 +34,19 @@ start_run() {
 build_images() {
     bin/stack test build -q migrate tests >"$receipts/build.log" 2>&1 || { cat "$receipts/build.log" >&2; exit 1; }
     docker image inspect --format '{{index .RepoTags 0}} {{.Id}}' orderflow-test-app:local orderflow-test-tests:local >>"$receipts/source.txt"
+}
+
+# Verify the database servers before anything writes to them, migrations and
+# cleanup included. Then start the rest.
+start_stack() {
+    start_services db-primary db-replica-1 db-replica-2
+    in_tests tests php tests/bootstrap.php 2>"$receipts/approval.err" || { cat "$receipts/approval.err" >&2; exit 1; }
+    approved=yes
+    start_services
+}
+
+start_services() {
+    bin/stack test up -d --wait --wait-timeout 90 "$@" 2>"$receipts/up.err" || { cat "$receipts/up.err" >&2; exit 1; }
 }
 
 in_tests() { bin/stack test run --rm --no-deps -T --user "$(id -u):$(id -g)" "$@"; }
@@ -60,6 +78,11 @@ restore_replicas() {
 finish_run() {
     local status=$?
     trap - EXIT
+    # Leave servers alone that were never approved.
+    if [ "$approved" != yes ]; then
+        rm -rf "$lock"
+        exit "$status"
+    fi
     if declare -F restore_app >/dev/null && ! restore_app; then
         echo "CLEANUP FAILED: the API may still run patched code. Fix: bin/stack test up -d --no-deps --force-recreate app web" >&2
         [ "$status" -ne 0 ] || status=1

@@ -3,13 +3,13 @@
 namespace Tests\Replication;
 
 use Illuminate\Database\Events\QueryExecuted;
-use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\AppTestCase;
 use Tests\Support\Cluster;
 use Tests\Support\Scenario;
 
-final class ReplicationStatusTest extends TestCase
+final class ReplicationStatusTest extends AppTestCase
 {
     use Scenario;
 

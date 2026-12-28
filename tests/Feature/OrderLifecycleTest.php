@@ -285,8 +285,11 @@ final class OrderLifecycleTest extends TestCase
     {
         $customer = $this->customer();
 
-        $this->assertSame([422, 'validation_failed'], $this->failure($this->httpGet($customer, '/api/orders?consistency=maybe')));
-        $this->assertSame([422, 'validation_failed'], $this->failure($this->httpGet($customer, '/api/orders?per_page=101')));
+        foreach (['/api/orders', '/api/products'] as $path) {
+            foreach (['consistency=maybe', 'consistency[]=strong', 'per_page=101', 'per_page[]=1', 'cursor[]=x', 'cursor='] as $query) {
+                $this->assertSame([422, 'validation_failed'], $this->failure($this->httpGet($customer, "{$path}?{$query}")), "{$path}?{$query}");
+            }
+        }
     }
 
     public function test_the_trace_id_is_returned_and_unsafe_ones_are_replaced(): void

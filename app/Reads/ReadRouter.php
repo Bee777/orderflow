@@ -51,7 +51,8 @@ final readonly class ReadRouter
                         throw $e;
                     }
 
-                    Log::warning('Replica unreachable; trying the next server.', ['connection' => $replica, 'reason' => $e->getMessage()]);
+                    // Not the message: Laravel puts the query's values into it.
+                    Log::warning('Replica unreachable; trying the next server.', ['connection' => $replica, 'error' => $this->errorCode($e)]);
                 }
             }
         }
@@ -91,6 +92,11 @@ final readonly class ReadRouter
 
     private function isUnreachable(PDOException $e): bool
     {
-        return in_array((int) ($e->errorInfo[1] ?? $e->getCode()), self::UNREACHABLE, true);
+        return in_array($this->errorCode($e), self::UNREACHABLE, true);
+    }
+
+    private function errorCode(PDOException $e): int
+    {
+        return (int) ($e->errorInfo[1] ?? $e->getCode());
     }
 }

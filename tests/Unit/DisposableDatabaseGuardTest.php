@@ -42,6 +42,33 @@ final class DisposableDatabaseGuardTest extends TestCase
         $this->guard(configCache: __FILE__)->assertSafe();
     }
 
+    /** @param array<string, mixed> $change */
+    #[DataProvider('unsafeLaravelSettings')]
+    public function test_laravel_settings_that_point_elsewhere_are_refused(array $change): void
+    {
+        $connection = fn (string $host): array => ['host' => $host, 'port' => 3306, 'database' => 'orderflow_test_disposable'];
+        $database = [
+            'default' => 'primary', 'replicas' => ['replica-1', 'replica-2'],
+            'connections' => ['primary' => $connection('db-primary'), 'replica-1' => $connection('db-replica-1'), 'replica-2' => $connection('db-replica-2')],
+        ];
+        DisposableDatabaseGuard::approveLaravel($database);
+
+        $this->expectException(UnsafeDatabase::class);
+        DisposableDatabaseGuard::approveLaravel(array_replace_recursive($database, $change));
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function unsafeLaravelSettings(): array
+    {
+        return [
+            'another host' => [['connections' => ['primary' => ['host' => 'elsewhere']]]],
+            'another port' => [['connections' => ['primary' => ['port' => 3307]]]],
+            'another database' => [['connections' => ['replica-2' => ['database' => 'orderflow_dev']]]],
+            'a url override' => [['connections' => ['primary' => ['url' => 'mysql://elsewhere/db']]]],
+            'another default connection' => [['default' => 'mysql']],
+        ];
+    }
+
     /** @param array<string, string> $env */
     #[DataProvider('unsafeSettings')]
     public function test_unsafe_settings_are_refused(array $env): void

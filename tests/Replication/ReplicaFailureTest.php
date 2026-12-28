@@ -2,11 +2,11 @@
 
 namespace Tests\Replication;
 
-use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\AppTestCase;
 use Tests\Support\Scenario;
 
-final class ReplicaFailureTest extends TestCase
+final class ReplicaFailureTest extends AppTestCase
 {
     use Scenario;
 

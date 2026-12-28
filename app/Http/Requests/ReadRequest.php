@@ -16,7 +16,7 @@ class ReadRequest extends FormRequest
         return [
             'consistency' => ['sometimes', Rule::enum(Consistency::class)],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],
-            'cursor' => ['sometimes', 'string', function (string $attribute, string $value, Closure $fail): void {
+            'cursor' => ['sometimes', 'bail', 'string', function (string $attribute, string $value, Closure $fail): void {
                 if (! $this->isCursor($value)) {
                     $fail('The cursor is invalid. Use next_cursor from the previous page.');
                 }

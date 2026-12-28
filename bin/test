@@ -7,10 +7,11 @@ cd "$(dirname "$0")/.."
 source bin/lib/test-project.sh
 start_run run
 
+# suite <receipt name> <PHPUnit test suites> [docker options]
 suite() {
-    local name=$1; shift
+    local name=$1 suites=$2; shift 2
     echo "== $name"
-    in_tests "$@" tests vendor/bin/phpunit --colors=never --testsuite "${suites:-$name}" --log-junit "$receipts/junit-$name.xml" 2>"$receipts/$name.err" \
+    in_tests "$@" tests vendor/bin/phpunit --colors=never --testsuite "$suites" --log-junit "$receipts/junit-$name.xml" 2>"$receipts/$name.err" \
         | tee "$receipts/$name.txt" | tail -n +6 || { cat "$receipts/$name.err" >&2; return 1; }
 }
 
@@ -27,12 +28,7 @@ must_refuse() {
 
 echo "== build and start"
 build_images
-start() { bin/stack test up -d --wait --wait-timeout 90 "$@" 2>"$receipts/up.err" || { cat "$receipts/up.err" >&2; exit 1; }; }
-
-# Verify the database servers before the migrations write to them.
-start db-primary db-replica-1 db-replica-2
-in_tests tests php tests/bootstrap.php 2>"$receipts/approval.err" || { cat "$receipts/approval.err" >&2; exit 1; }
-start
+start_stack
 
 echo "== static checks and safety guard"
 in_tests tests vendor/bin/pint --test >"$receipts/pint.txt" 2>&1 & pint=$!
@@ -53,22 +49,22 @@ wait $guard3
 wait $guard4
 echo "pint, phpstan and guard: OK"
 
-suites=unit,feature,concurrency,replication suite main
+suite main unit,feature,concurrency,replication
 
 # Frozen: the containers accept TCP connections but never answer.
 may_be_down="-e ORDERFLOW_REPLICAS_MAY_BE_DOWN=yes"
 bin/stack test pause db-replica-1 db-replica-2 2>/dev/null
-suite replicas-frozen $may_be_down
+suite replicas-frozen replicas-frozen $may_be_down
 bin/stack test unpause db-replica-1 db-replica-2 2>/dev/null
 
 bin/stack test stop db-replica-2 2>/dev/null
-suite one-replica-down $may_be_down
+suite one-replica-down one-replica-down $may_be_down
 
 bin/stack test stop db-replica-1 2>/dev/null
-suite all-replicas-down $may_be_down
+suite all-replicas-down all-replicas-down $may_be_down
 
 bin/stack test up -d --no-deps --wait --wait-timeout 60 db-replica-1 db-replica-2 2>/dev/null
-suite replicas-recovered
+suite replicas-recovered replicas-recovered
 
 bin/stack test exec -T app php artisan orderflow:replication-status | tee "$receipts/replication-status.txt"
 
