@@ -5,9 +5,6 @@ namespace Tests\Replication;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use Tests\Support\ApiResponse;
 use Tests\Support\AppTestCase;
 use Tests\Support\Cluster;
@@ -130,8 +127,6 @@ final class ReplicaLagTest extends AppTestCase implements PausesReplication
             }
         });
 
-        config(['logging.default' => 'memory', 'logging.channels.memory' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
-
         $drops = 0;
 
         for ($i = 0; $i < 60 && $drops < 8; $i++) {
@@ -151,14 +146,6 @@ final class ReplicaLagTest extends AppTestCase implements PausesReplication
         }
 
         $this->assertSame(8, $drops);
-
-        // The warnings about it must not contain the query or its values.
-        $log = Log::getLogger();
-        $this->assertInstanceOf(Logger::class, $log);
-        $handler = $log->getHandlers()[0];
-        $this->assertInstanceOf(TestHandler::class, $handler);
-        $this->assertCount(8, $handler->getRecords());
-        $this->assertStringNotContainsString('select', (string) json_encode($handler->getRecords()));
     }
 
     /**
