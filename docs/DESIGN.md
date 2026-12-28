@@ -53,16 +53,22 @@ snapshot. Under MariaDB's default `REPEATABLE READ`, a lock taken after an
 older snapshot fails with error 1020 (`innodb_snapshot_isolation`, on by
 default since 11.6.2). `READ COMMITTED` avoids that and most gap locks.
 
-**D4. One global lock order.** Create: idempotency key, then products by
-ascending id. Cancel: order, then products by ascending id. Create never waits
-on an existing order row, so the two cannot form a cycle.
+**D4. One global lock order.** Create: products by ascending id, then the
+idempotency key. Cancel: order, then products by ascending id. Create never
+waits on an existing order row, so the two cannot form a cycle.
+
+*Changed during implementation.* The key was first claimed before the products.
+That was correct but noisy: when 20 identical requests could not be fulfilled,
+the first one's rollback made the other 19 deadlock on the freed index entry,
+and 3 to 6 of them ran out of retries and got `503` instead of `409`. With
+products locked first, duplicates queue on the product row.
 
 **D5. Retries are bounded.** Deadlocks and lock-wait timeouts retry the whole
 transaction, five attempts in total, then return `503` with `Retry-After`.
 
 **D6. The idempotency key is claimed by an insert.** `UNIQUE (user_id, key)`
-decides the winner. Concurrent duplicates block on that index entry until the
-winner commits, then replay its stored response. A failed attempt rolls its
+decides the winner. A concurrent duplicate waits until the winner commits, then
+replays its stored response. A failed attempt rolls its
 claim back too, so a key is only consumed by a successful order.
 
 **D7. Constraints back up the code.** `CHECK (stock >= 0)` and
@@ -88,6 +94,11 @@ All four reads accept `?consistency=strong` or `?consistency=eventual`.
 Replica failure: the other replica answers. If neither can be reached, eventual
 reads fall back to the primary and say so. Writes never depend on a replica,
 and no replica is ever promoted.
+
+*Added during implementation.* A frozen server accepts connections but never
+answers, so a connect timeout does not catch it. At first, two frozen replicas
+turned every eventual read into a `504` after 40 seconds. Replica connections
+now have a one-second read timeout.
 
 ## Schema
 
@@ -166,7 +177,7 @@ All run over real HTTP against real MariaDB unless noted.
 | A6 | Simultaneous confirm and cancel: one winner, and stock matches the final status |
 | A7 | A forced deadlock is retried and succeeds; permanent contention ends in `503` with nothing written |
 | A8 | Replication paused: strong read sees the new order, eventual reads miss it and say so; after resuming, both replicas hold identical data |
-| A9 | One replica stopped: the other serves. Both stopped: labelled primary fallback. Writes work throughout |
+| A9 | One replica stopped: the other serves. Both stopped or frozen: labelled primary fallback. Writes work throughout |
 | A10 | Create, list, show, cancel, validation and authorization behave as documented |
 | A11 | The suite refuses to run against anything but the approved disposable database |
 

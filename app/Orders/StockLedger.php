@@ -15,17 +15,34 @@ use LogicException;
  * Products are always locked in ascending id order, so two transactions that
  * need the same products queue up instead of deadlocking.
  */
-class StockLedger
+final readonly class StockLedger
 {
     /**
-     * Lock the products and check that every line can be fulfilled.
+     * Lock the products that exist and read their current price and stock.
      *
+     * @param  array<int, int>  $productIds
      * @return Collection<int, Product> keyed by product id
      */
-    public function lockForSale(OrderLines $lines): Collection
+    public function lock(array $productIds): Collection
     {
-        $products = $this->lock($lines->productIds());
+        // Scan the primary key, so locks are taken in id order and only on
+        // these rows, whatever plan the optimizer would prefer.
+        return Product::query()
+            ->forceIndex('PRIMARY')
+            ->whereKey($productIds)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+    }
 
+    /**
+     * @param  Collection<int, Product>  $products  locked by lock()
+     *
+     * @throws ApiException when any line cannot be fulfilled
+     */
+    public function assertAvailable(Collection $products, OrderLines $lines): void
+    {
         $unknown = array_diff($lines->productIds(), $products->modelKeys());
 
         if ($unknown !== []) {
@@ -45,8 +62,6 @@ class StockLedger
         if ($shortages !== []) {
             throw ApiException::insufficientStock($shortages);
         }
-
-        return $products;
     }
 
     /** Take stock for the order. The products must already be locked. */
@@ -76,23 +91,6 @@ class StockLedger
             Product::whereKey($productId)->increment('stock', $quantity);
             $this->record($order, $productId, StockMovement::RELEASE, $quantity, $traceId);
         }
-    }
-
-    /**
-     * @param  array<int, int>  $productIds
-     * @return Collection<int, Product>
-     */
-    private function lock(array $productIds): Collection
-    {
-        // Scan the primary key, so locks are taken in id order and only on
-        // these rows, whatever plan the optimizer would prefer.
-        return Product::query()
-            ->forceIndex('PRIMARY')
-            ->whereKey($productIds)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('id');
     }
 
     private function record(Order $order, int $productId, string $type, int $quantity, string $traceId): void

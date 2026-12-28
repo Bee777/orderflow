@@ -28,8 +28,12 @@ final readonly class PlaceOrder
     {
         try {
             $body = $this->transaction->run(function () use ($caller, $key, $lines, $traceId): string {
+                // Lock products before claiming the key. Duplicates then queue
+                // on the product rows instead of fighting over one index entry,
+                // which ends in deadlocks when the first request fails.
+                $products = $this->stock->lock($lines->productIds());
                 $claim = $this->claim($caller, $key, $lines);
-                $products = $this->stock->lockForSale($lines);
+                $this->stock->assertAvailable($products, $lines);
                 $order = $this->createOrder($caller, $lines, $products, $traceId);
                 $this->stock->reserve($order, $lines, $traceId);
 
@@ -46,9 +50,9 @@ final readonly class PlaceOrder
     }
 
     /**
-     * The unique index decides who owns the key. A concurrent duplicate waits
-     * here until the owner commits (and then fails) or rolls back (and then
-     * takes over).
+     * The unique index decides who owns the key. A concurrent request for other
+     * products waits here until the owner commits (and then fails) or rolls
+     * back (and then takes over).
      */
     private function claim(User $caller, string $key, OrderLines $lines): IdempotencyKey
     {
