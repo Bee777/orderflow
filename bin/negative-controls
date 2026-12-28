@@ -4,10 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source bin/lib/test-project.sh
-work=$(mktemp -d)
+work=
 
 # Bring back the API from its image, and check that no patched code is mounted.
 restore_app() {
+    [ -n "$work" ] || return 0 # nothing was patched yet
     bin/stack test up -d --no-deps --force-recreate --wait --wait-timeout 60 app web >/dev/null 2>&1 || return 1
     [ "$(docker inspect --format '{{len .Mounts}}' "$(bin/stack test ps -q app)")" = 0 ] || return 1
     rm -rf "$work"
@@ -49,6 +50,8 @@ start_stack
 phpunit "/::($oversell|$one_key|$cancel|$lag)\$/" >"$receipts/baseline.txt" || true
 grep -qE '^OK \(4 tests' "$receipts/baseline.txt" || { echo "The unmodified code must pass first:" >&2; cat "$receipts/baseline.txt" >&2; exit 1; }
 echo "baseline: all 4 tests pass on the unmodified code"
+
+work=$(mktemp -d)
 
 # The symptom is a line of PHPUnit's diff: "+" marks what really happened.
 control read-check-save-stock "$oversell" '+    201 => 20,'

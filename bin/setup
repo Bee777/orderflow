@@ -45,8 +45,17 @@ END
 
     # Only a complete file gets the real name, and ln never replaces one that
     # another bin/setup created in the meantime.
-    if ln "$draft" "$file" 2>/dev/null; then echo "created $file"; else echo "keeping existing $file"; fi
+    local linked=yes
+    ln "$draft" "$file" 2>/dev/null || linked=no
     rm -f "$draft"
+    if [ "$linked" = yes ]; then
+        echo "created $file"
+    elif [ -f "$file" ]; then
+        echo "keeping existing $file"
+    else
+        echo "cannot create $file: this disk may not support hard links" >&2
+        return 1
+    fi
 }
 
 write_env dev local 18480 orderflow_dev

@@ -4,7 +4,9 @@ for tool in docker git openssl patch; do
     command -v "$tool" >/dev/null || { echo "missing required command: $tool" >&2; exit 1; }
 done
 
-lock=receipts/.running
+# One lock per machine, not per checkout: every checkout uses the same
+# orderflow-test project. A reboot clears it.
+lock=/tmp/orderflow-test.lock
 approved=no
 
 # Two runs at once would pause each other's replicas.
