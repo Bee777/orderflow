@@ -37,6 +37,7 @@ final class HttpClient
             $waiting = Cluster::waitingTransactions();
 
             if ($waiting === count($requests)) {
+                $lock->blockedAtRelease = $waiting;
                 $lock->release();
                 $released = true;
             } elseif (microtime(true) > $deadline) {

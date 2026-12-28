@@ -21,9 +21,10 @@ final class StockRaceTest extends TestCase
         $product = $this->product(stock: 5);
         $requests = array_map(fn () => $this->orderRequest($this->customer(), [$product => 1]), range(1, self::REQUESTS));
 
-        $responses = HttpClient::parallelBehind(RowLock::onProduct($product), $requests);
+        $lock = RowLock::onProduct($product);
+        $responses = HttpClient::parallelBehind($lock, $requests);
 
-        $this->assertExactlyFiveSold($product, $responses, 'stock-race-gated');
+        $this->assertExactlyFiveSold($product, $responses, 'stock-race-gated', $lock->blockedAtRelease);
     }
 
     /** The same race without holding the lock first: natural timing. */
@@ -44,12 +45,13 @@ final class StockRaceTest extends TestCase
         );
         $deadlocksBefore = Cluster::deadlocks();
 
-        $responses = HttpClient::parallelBehind(RowLock::onProduct($a), $requests);
+        $lock = RowLock::onProduct($a);
+        $responses = HttpClient::parallelBehind($lock, $requests);
 
         $deadlocks = Cluster::deadlocks() - $deadlocksBefore;
         $state = $this->databaseState([$a, $b]);
         $this->receipt('opposite-order', [
-            'outcomes' => $this->outcomes($responses), 'deadlocks' => $deadlocks, 'database' => $state, 'responses' => $this->describe($responses),
+            'blocked_at_release' => $lock->blockedAtRelease, 'outcomes' => $this->outcomes($responses), 'deadlocks' => $deadlocks, 'database' => $state, 'responses' => $this->describe($responses),
         ]);
 
         $this->assertSame(['201' => self::REQUESTS], $this->outcomes($responses));
@@ -58,11 +60,11 @@ final class StockRaceTest extends TestCase
     }
 
     /** @param list<ApiResponse> $responses */
-    private function assertExactlyFiveSold(int $product, array $responses, string $receipt): void
+    private function assertExactlyFiveSold(int $product, array $responses, string $receipt, ?int $blocked = null): void
     {
         $state = $this->databaseState([$product]);
         $this->receipt($receipt, [
-            'outcomes' => $this->outcomes($responses), 'database' => $state, 'responses' => $this->describe($responses),
+            'blocked_at_release' => $blocked, 'outcomes' => $this->outcomes($responses), 'database' => $state, 'responses' => $this->describe($responses),
         ]);
 
         $this->assertSame(['201' => 5, '409 insufficient_stock' => 15], $this->outcomes($responses));

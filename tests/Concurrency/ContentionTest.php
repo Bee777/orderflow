@@ -71,22 +71,16 @@ final class ContentionTest extends TestCase
         $lock = RowLock::onProduct($product);
         $response = $this->postJson($request->path, $request->json, $request->headers);
         $lock->release();
+        $attemptsUntil503 = $attempts;
 
         $response->assertStatus(503)->assertHeader('Retry-After', '1')->assertJsonPath('error.code', 'busy');
-        $this->assertSame(5, $attempts);
-        $this->assertSame([[$product => 5], []], [$this->stockAndOrders($product)[0], $this->stockAndOrders($product)[1]]);
+        $this->assertSame(5, $attemptsUntil503);
+        $state = $this->databaseState([$product]);
+        $this->assertSame([[$product => 5], []], [$state['stock'], $state['orders']]);
 
         // Nothing was written, so the client can retry with the same key.
         $this->postJson($request->path, $request->json, $request->headers)->assertStatus(201);
         $this->assertSame(4, $this->stock($product));
-        $this->receipt('contention-503', ['attempts' => $attempts, 'response' => $response->json(), 'stock_after_retry' => $this->stock($product)]);
-    }
-
-    /** @return array{array<int, int>, array<string, int>} */
-    private function stockAndOrders(int $product): array
-    {
-        $state = $this->databaseState([$product]);
-
-        return [$state['stock'], $state['orders']];
+        $this->receipt('contention-503', ['attempts' => $attemptsUntil503, 'response' => $response->json(), 'stock_after_retry' => $this->stock($product)]);
     }
 }

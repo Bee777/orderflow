@@ -18,14 +18,12 @@ final class StatusRaceTest extends TestCase
         $id = $this->placeOrder($customer, [$a => 2, $b => 3])->json('data.id');
         $before = $this->databaseState([$a, $b]);
 
-        $responses = HttpClient::parallelBehind(
-            RowLock::onOrder($id),
-            array_fill(0, 20, $this->request($customer, 'POST', "/api/orders/{$id}/cancel")),
-        );
+        $lock = RowLock::onOrder($id);
+        $responses = HttpClient::parallelBehind($lock, array_fill(0, 20, $this->request($customer, 'POST', "/api/orders/{$id}/cancel")));
 
         $after = $this->databaseState([$a, $b]);
         $this->receipt('cancel-race', [
-            'outcomes' => $this->outcomes($responses), 'database_before' => $before, 'database_after' => $after,
+            'blocked_at_release' => $lock->blockedAtRelease, 'outcomes' => $this->outcomes($responses), 'database_before' => $before, 'database_after' => $after,
             'responses' => $this->describe($responses),
         ]);
 
@@ -46,7 +44,8 @@ final class StatusRaceTest extends TestCase
             $product = $this->product(stock: 5);
             $id = $this->placeOrder($customer, [$product => 2])->json('data.id');
 
-            $responses = HttpClient::parallelBehind(RowLock::onOrder($id), array_map(
+            $lock = RowLock::onOrder($id);
+            $responses = HttpClient::parallelBehind($lock, array_map(
                 // Alternate who is sent first, so that each side can win.
                 fn (int $i) => ($i + $round) % 2 === 0
                     ? $this->request($customer, 'POST', "/api/orders/{$id}/cancel")
@@ -55,7 +54,7 @@ final class StatusRaceTest extends TestCase
             ));
 
             $status = $this->httpGet($customer, "/api/orders/{$id}")->json('data.status');
-            $rounds[] = ['final_status' => $status, 'stock' => $this->stock($product), 'outcomes' => $this->outcomes($responses)];
+            $rounds[] = ['blocked_at_release' => $lock->blockedAtRelease, 'final_status' => $status, 'stock' => $this->stock($product), 'outcomes' => $this->outcomes($responses)];
 
             $this->assertSame(['200' => 1, '409 invalid_transition' => 19], $this->outcomes($responses));
             $this->assertContains($status, ['confirmed', 'cancelled']);

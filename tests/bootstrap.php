@@ -12,3 +12,7 @@ try {
     fwrite(STDERR, "REFUSING TO RUN TESTS: {$e->getMessage()}\n");
     exit(70);
 }
+
+if ((string) getenv('ORDERFLOW_RUN_ID') === '') {
+    putenv('ORDERFLOW_RUN_ID=adhoc-'.gmdate('Ymd\THis'));
+}

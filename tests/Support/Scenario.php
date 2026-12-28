@@ -187,10 +187,9 @@ trait Scenario
         return (int) $connection->lastInsertId();
     }
 
+    /** Set by bin/test, or by tests/bootstrap.php when run directly. */
     private static function runId(): string
     {
-        static $id;
-
-        return $id ??= getenv('ORDERFLOW_RUN_ID') ?: 'adhoc-'.gmdate('Ymd\THis');
+        return (string) getenv('ORDERFLOW_RUN_ID');
     }
 }
