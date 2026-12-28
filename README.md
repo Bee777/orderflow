@@ -18,8 +18,8 @@ synthetic.
 
 ## Run it
 
-You need Docker with Compose, plus `bash` and `openssl`. Nothing is installed
-on the host. Only the web port is published, on 127.0.0.1.
+You need Docker with Compose, plus `bash`, `openssl`, `git` and `patch`. Nothing
+is installed on the host. Only the web port is published, on 127.0.0.1.
 
 ```bash
 bin/setup                                       # random local credentials, never overwritten
@@ -43,7 +43,7 @@ Send `Authorization: Bearer <token>` with every request.
 | --- | --- |
 | `GET /api/products`, `GET /api/products/{id}` | Products with advisory stock |
 | `POST /api/orders` | Creates an order and reserves stock. Needs an `Idempotency-Key` header |
-| `GET /api/orders` | Your orders, newest first. `per_page`, `cursor` |
+| `GET /api/orders` | Your orders, newest first. `per_page` up to 100, `cursor` from `next_cursor` |
 | `GET /api/orders/{id}` | One order |
 | `POST /api/orders/{id}/cancel` | Cancels a pending order and restores its stock |
 | `POST /api/orders/{id}/confirm` | Confirms a pending order. Staff only |
@@ -93,6 +93,9 @@ The `X-Db-*` headers are local diagnostics (`ORDERFLOW_DB_DIAGNOSTICS`). The
 names come from each server's own `@@hostname`. The one primary query above is
 the token lookup.
 
+Numbers must be JSON integers. `"2"`, `2.0` and `true` are rejected, and only the
+request body is read, never the query string.
+
 ### Errors
 
 Errors look like `{"error": {"code": "...", "message": "...", "details": ...}}`.
@@ -102,11 +105,13 @@ Errors look like `{"error": {"code": "...", "message": "...", "details": ...}}`.
 | 400 | `idempotency_key_required` | Header missing or malformed |
 | 401 | `unauthenticated` | No valid token |
 | 403 | `forbidden` | Staff only |
-| 404 | `order_not_found`, `product_not_found` | Missing, or not yours |
+| 404 | `order_not_found`, `product_not_found`, `not_found` | Missing, not yours, or no such URL |
 | 409 | `insufficient_stock` | Nothing was reserved. `details` lists every shortage |
 | 409 | `invalid_transition` | The order is already confirmed or cancelled |
+| 413 | `content_too_large` | Body over 64 KiB |
 | 422 | `idempotency_key_reused` | Same key, different payload |
 | 422 | `validation_failed`, `unknown_product` | Invalid request |
+| 500 | `internal_error` | Unexpected failure. The cause is only in the log |
 | 503 | `busy` | Retries used up, nothing written. Safe to retry with the same key |
 
 Repeating a cancel returns `409`, not `200`, so a client can tell whether its
@@ -127,7 +132,8 @@ deadlocking.
 
 **Bounded retries.** Deadlocks can still happen. The whole transaction then
 runs again, five attempts in total, and after that the client gets a `503`.
-This is safe because the transaction only touches the database.
+This is safe because the transaction changes nothing but the database. Local
+diagnostics do log queries as they run, so each line carries its attempt number.
 
 **Idempotency by unique index.** The key is claimed by inserting it, not by
 checking first. Concurrent duplicates wait for the owner to commit, then return
@@ -162,6 +168,11 @@ A `404` from a replica carries the same label, because the order may simply not
 have arrived yet. Anything checked before a write is read from the primary,
 under a lock.
 
+**One read, one server.** An order and its items are two queries. Each eventual
+read runs in one transaction on one replica. If that replica is lost halfway,
+the whole read starts again on the next server, so an order can never appear
+without its items.
+
 **Why not Laravel's `sticky` option?** It sends reads to the primary only after
 a write *in the same request*. The next request starts fresh and can reach a
 lagging replica, which is exactly the "create, then view" case.
@@ -175,7 +186,7 @@ them.
 | --- | --- | --- |
 | One replica stopped | The other replica answers | Unaffected |
 | Both stopped | Primary, with `"source": "primary"` | Unaffected |
-| Frozen: accepts connections, never answers | The next server, after a delay: about 2 s with one frozen, 8 s with both | Unaffected |
+| Frozen: accepts connections, never answers | The next server, after a delay: about 2 s with one frozen, 4 s with both | Unaffected |
 
 A replica is never promoted or written to.
 
@@ -187,46 +198,51 @@ bin/negative-controls     # proves the tests can fail, about 25 seconds
 ```
 
 The tests use a separate Compose project, `orderflow-test`, with its own
-network, volumes, database name and credentials. Before any test loads, a guard
-checks the settings and a random marker inside each database server, and stops
-with exit code 70 if anything differs. Tests never delete, truncate or drop
-anything: each one creates a few rows and looks only at those.
+images, network, volumes, database name and credentials. A guard checks the
+settings and a random marker inside each database server, first before the
+migrations run, then again on every connection the tests open. Only the outage
+tests may run with replicas missing. Tests never delete, truncate or drop
+anything: each one creates a few rows and checks those. The exceptions are the
+deadlock counter and the replica checksums, which cover the whole test server.
 
 In the race tests, the test process first locks the contended row. It sends all
 20 requests, waits until MariaDB itself reports 20 blocked transactions, then
-releases the lock. That makes the overlap a fact, not a matter of luck.
+releases the lock. Only requests waiting behind that lock count, and a race that
+never waited is an error. That makes the overlap a fact, not a matter of luck.
 
 ### Results
 
-Final run `run-20261228T145429Z-ee7d07` on commit `0100c52`: 81 tests passed,
-as did Pint, PHPStan and the three guard checks. Every receipt in
+Final run `run-20261228T153306Z-4526d4` on commit `1d98800`: 124 tests passed,
+as did Pint, PHPStan and the four guard checks. Each scenario's JSON receipt in
 [docs/receipts](docs/receipts) holds its own trace ID, which is also stored on
 the orders and stock movements it created.
 
 | Scenario | HTTP responses | Database afterwards | Trace ID ends in |
 | --- | --- | --- | --- |
-| 20 requests for 5 units, all blocked first | 5 x `201`, 15 x `409` | stock 0, 5 orders | `a271ede4` |
-| The same, free running | 5 x `201`, 15 x `409` | stock 0, 5 orders | `0c9131f4` |
-| 20 identical requests, one key | 20 x `201`, one body | 1 order, 1 deduction | `988ff93f` |
-| Two payloads racing for one key | 10 x `201`, 10 x `422` | 1 order | `6f4752fe` |
-| 20 different products, one key | 1 x `201`, 19 x `422` | 1 order | `f13d5b13` |
-| 20 identical requests that cannot be fulfilled | 20 x `409` | nothing written, 0 deadlocks | `6bef7e88` |
-| 20 cancels of one order | 1 x `200`, 19 x `409` | stock restored once | `110ad0b8` |
-| 10 confirms against 10 cancels, 10 rounds | 1 x `200`, 19 x `409` per round | 7 confirmed, 3 cancelled, stock matches | `eedc0023` |
-| Products listed in opposite order | 20 x `201` | 0 deadlocks | `eb47fb6d` |
-| Forced deadlock | `201` on the second attempt | 1 order | `818f79a6` |
-| Lock never released | `503` after 5 attempts | nothing written | `78148602` |
-| Replication paused | strong read finds the order, replica reads do not | replicas identical after resuming | `971b86da` |
-| Both replicas frozen | writes in 10 ms, reads from the primary in 8.1 s | | `fbd82287` |
+| 20 requests for 5 units, all blocked first | 5 x `201`, 15 x `409` | stock 0, 5 orders | `cd27a5fd` |
+| The same, free running | 5 x `201`, 15 x `409` | stock 0, 5 orders | `f4b6ed24` |
+| 20 identical requests, one key | 20 x `201`, one body | 1 order, 1 deduction | `f31dbe12` |
+| Two payloads racing for one key | 10 x `201`, 10 x `422` | 1 order, for the payload that got `201` | `5fea4ace` |
+| 20 different products, one key | 1 x `201`, 19 x `422` | 1 order | `612d8a1d` |
+| 20 identical requests that cannot be fulfilled | 20 x `409` | nothing written, 0 deadlocks | `f59d1eef` |
+| 20 cancels of one order | 1 x `200`, 19 x `409` | stock restored once | `f43aefee` |
+| 10 confirms against 10 cancels, 10 rounds | 1 x `200`, 19 x `409` per round | 3 confirmed, 7 cancelled, always as the `200` said | `69decf50` |
+| 10 creates against 10 cancels, same products | 10 x `201`, 10 x `200` | 0 deadlocks, stock adds up | `71a390af` |
+| Products listed in opposite order | 20 x `201` | 0 deadlocks | `514c91a0` |
+| Forced deadlock | `201` on the second attempt | 1 order | `c20cad4e` |
+| Lock never released | `503` after 5 attempts | nothing written | `60f1dd46` |
+| Replication paused | strong read finds the order, replica reads do not | replicas identical after resuming | `ec3d39c4` |
+| Both replicas frozen | writes in 16 ms, reads from the primary in 4 s | | `c8e034c4` |
 
 **Negative controls.** A race test is only worth something if it can fail. Each
-control removes one safeguard and reruns the matching test:
+control removes one safeguard and reruns the matching test, which must then fail
+with exactly this result:
 
 | Safeguard removed | What happened |
 | --- | --- |
 | Stock lock and conditional update | 20 orders sold from 5 units, stock left at 4 |
 | Claiming the key by insert | 20 orders for one key |
-| Order row lock on cancel | 19 x `500`: the unique index refused every second release, so stock stayed correct |
+| Order row lock on cancel | 19 cancels got a `500`: the unique index refused every second release, so stock stayed correct |
 | Primary as default for `GET /orders/{id}` | A new order returned `404` while replicas lagged |
 
 ## Limitations

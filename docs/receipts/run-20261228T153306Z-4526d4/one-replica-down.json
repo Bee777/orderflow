@@ -1,0 +1,128 @@
+{
+    "trace_id": "run-20261228T153306Z-4526d4.test-the-remaining-replica-serves-all-eventual-reads.abf56ca0",
+    "recorded_at": "2026-12-28T15:33:35+00:00",
+    "create": 201,
+    "cancel": 200,
+    "reads": [
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 0,
+            "finished_ms": 5.9
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 6,
+            "finished_ms": 11.7
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 11.8,
+            "finished_ms": 25.2
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 25.3,
+            "finished_ms": 32
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 32.1,
+            "finished_ms": 38.8
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 38.9,
+            "finished_ms": 45
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 45.1,
+            "finished_ms": 50.9
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 51,
+            "finished_ms": 63.2
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 63.3,
+            "finished_ms": 69.4
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 69.5,
+            "finished_ms": 75.2
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 75.3,
+            "finished_ms": 81
+        },
+        {
+            "status": 200,
+            "error": null,
+            "order": null,
+            "replayed": null,
+            "transactions": 0,
+            "served_by": "db-primary=1, db-replica-1=2",
+            "started_ms": 81,
+            "finished_ms": 94.1
+        }
+    ]
+}

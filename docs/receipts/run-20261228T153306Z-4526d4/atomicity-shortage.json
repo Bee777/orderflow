@@ -1,0 +1,28 @@
+{
+    "trace_id": "run-20261228T153306Z-4526d4.test-one-unavailable-item-rejects-the-whole-order.4a32854a",
+    "recorded_at": "2026-12-28T15:33:13+00:00",
+    "response": {
+        "error": {
+            "code": "insufficient_stock",
+            "message": "Not enough stock. Nothing was reserved.",
+            "details": [
+                {
+                    "product_id": 1727,
+                    "requested": 2,
+                    "available": 1
+                }
+            ]
+        }
+    },
+    "database": {
+        "stock": {
+            "1726": 10,
+            "1727": 1
+        },
+        "orders": [],
+        "order_items": 0,
+        "units_reserved": 0,
+        "units_released": 0,
+        "idempotency_keys": 0
+    }
+}

@@ -38,14 +38,16 @@ generated credentials, so a test cannot reach the dev database.
 ## Decisions
 
 **D1. The primary is the default connection; replicas are opt-in.** Laravel's
-built-in read/write split sends every `SELECT` to a replica unless told
-otherwise, so forgetting an override yields a stale check. Here, forgetting
-something costs a little primary load instead of correctness. The `replica`
-connection is used in exactly one class.
+built-in read/write split sends plain `SELECT`s to a replica, except inside a
+transaction, for locking reads, and after a write with `sticky`. A check made
+outside those cases can be stale if someone forgets an override. Here,
+forgetting something costs a little primary load instead of correctness. The
+replica connections are used for reads in exactly one class.
 
 **D2. Every write is one transaction on the primary**, containing the
 idempotency record, order, items, stock change and stock movement. The closure
-does nothing but database work, so retrying it is safe.
+changes nothing but the database, so retrying it is safe. Local diagnostics log
+queries as they run, rolled-back attempts included, and number each attempt.
 
 **D3. `READ COMMITTED` with explicit row locks.** Correctness comes from
 `SELECT ... FOR UPDATE`, conditional updates and constraints, not from a
@@ -78,6 +80,11 @@ bug cannot commit negative stock or a second release.
 **D8. Staleness is labelled, never hidden.** Every read response says which
 consistency it used, whether a replica or the primary answered, and whether it
 may be stale. That includes a `404` from an eventual read.
+
+**D9. One eventual read uses one replica.** *Added after review.* Outside a
+transaction, Laravel replaces a lost connection and repeats only the last query,
+possibly on another replica. Each read therefore runs in one transaction on one
+named replica, or moves to the next server as a whole.
 
 ## Consistency rules
 
@@ -165,21 +172,22 @@ Status transitions: `pending -> confirmed` (staff) and `pending -> cancelled`
 
 ## Acceptance criteria
 
-All run over real HTTP against real MariaDB unless noted.
+All run over real HTTP against real MariaDB. Tests that inject a failure, or need
+a zero lock timeout, run inside the test process against the same database.
 
 | # | Criterion |
 | --- | --- |
 | A1 | 20 simultaneous orders for a product with 5 units: 5 x `201`, 15 x `409`, stock 0 |
 | A2 | 20 simultaneous identical requests with one key: one order, one deduction, 20 identical bodies |
 | A3 | Same key, different payload: rejected, nothing written. Same key, other caller: independent |
-| A4 | One unavailable item, or an exception injected mid-transaction: no row and no stock change (injection runs in-process) |
+| A4 | One unavailable item, or an exception injected mid-transaction: no row and no stock change |
 | A5 | 20 simultaneous cancels: one `200`, 19 x `409`, stock restored once |
 | A6 | Simultaneous confirm and cancel: one winner, and stock matches the final status |
 | A7 | A forced deadlock is retried and succeeds; permanent contention ends in `503` with nothing written |
 | A8 | Replication paused: strong read sees the new order, eventual reads miss it and say so; after resuming, both replicas hold identical data |
 | A9 | One replica stopped: the other serves. Both stopped or frozen: labelled primary fallback. Writes work throughout |
 | A10 | Create, list, show, cancel, validation and authorization behave as documented |
-| A11 | The suite refuses to run against anything but the approved disposable database |
+| A11 | The suite, and its migrations, refuse to run against anything but the approved disposable database |
 
 Concurrency tests must prove the requests overlapped: the test holds the
 contended row lock until the server reports every request waiting on a lock,

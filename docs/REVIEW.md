@@ -1,9 +1,10 @@
 # Review guide
 
 The code, tests and documentation in this repository were written by an AI
-assistant, Claude Code, on 28 December 2026, from a written specification. They
-have not been reviewed by a person yet. This file says where to look, what went
-wrong while building, and what is still weak.
+assistant, Claude Code, on 28 December 2026, from a written specification.
+OpenAI Codex then reviewed them, and Claude Code fixed the findings. No person
+has reviewed them yet. This file says where to look, what went wrong while
+building, what the review found, and what is still weak.
 
 ## Where to look first
 
@@ -32,6 +33,12 @@ Read each one with `git show <commit>`.
 | `4d0672f` | Full test runner and receipts |
 | `70d9cfc` | **Fix:** lock order when creating orders |
 | `0100c52` | Negative controls |
+| `5c3b7fb` | **Review fix:** strict JSON input |
+| `b7ca395` | **Review fix:** one eventual read, one replica |
+| `51e8bbe` | **Review fix:** guard, overlap gate and stronger race assertions |
+| `b0d7fe7` | **Review fix:** test runners |
+| `49b7e23` | **Follow-up fix:** problems found in the fixes above |
+| `1d98800` | Test for the log fix |
 
 ## Problems found while building
 
@@ -64,6 +71,69 @@ Read each one with `git show <commit>`.
 7. **`bin/setup` failed on a fresh clone**, because git does not keep the empty
    `docker/env` directory. Found by testing a clone.
 
+## What the Codex review found
+
+Codex reviewed commit `d7d35a6` read-only, in two parts. It found no way to
+oversell a valid order. Every finding below was reproduced or confirmed in the
+code before it was fixed. The application fixes started with a failing test.
+
+### Application
+
+| Severity | Finding | Now |
+| --- | --- | --- |
+| High | `1.9999999999999998` and `true` passed as integers and were cut to 1. A fractional product id could overwrite another line of the order | Only JSON integers are accepted |
+| Medium | A malformed body still created an order if the URL contained valid items | Only the body is read |
+| Medium | Losing a replica mid-read could return an order without its items | One read, one replica |
+| Medium | A bad cursor gave a `500`, or silently restarted at page one | `422` |
+| Medium | A failed diagnostics query could break a read that had succeeded | Diagnostics never fail a request |
+| Low | A misconfigured replica was reported or hidden depending on random order | Always reported |
+| Low | Huge product ids gave a `500` | `404` |
+| Low | Some errors, including nginx's own, were not in the documented format | All JSON |
+| Low | Query logs did not say which transaction attempt they came from | Attempts are numbered. Logging is still immediate, which is deliberate |
+| Low | `replication-status` could say "caught up" just after the primary moved on | The primary is read last |
+
+### Tests and scripts
+
+| Severity | Finding | Now |
+| --- | --- | --- |
+| High | Another PHPUnit configuration could skip the safety guard | Checked on every connection and request |
+| High | `bin/test` ran migrations before approval, and exported variables could override its settings | Approval first, clean environment |
+| High | The guard could check a different port or configuration than Laravel used | Fixed port, cached configuration refused |
+| High | An unreachable replica was accepted in every suite | Only in the outage tests |
+| High | A negative control accepted any failure, even a misspelled test name | One named test with one expected symptom, after a passing baseline |
+| Medium | The overlap gate counted unrelated transactions, and a race could finish without waiting at all | Only waiters behind the lock count, and none is an error |
+| Medium | Cleanup could leave replication stopped or patched code running | Verified, and reported as a failure |
+| Medium | Dev and test shared image names | One name per project |
+| Medium | Race tests checked totals, not whether the right request won | Every response is tied to its request |
+| Medium | A rollback check could miss a movement stored under another trace ID | Counted by order |
+| Medium | The lag receipt could name the wrong replica | Recorded per response |
+| Low | The pagination test passed without pagination, some documentation overstated the evidence, and `bin/setup` could write empty secrets | Fixed |
+
+Codex also listed behaviour without a test. New tests cover a replay after the
+last unit is sold, `503` for cancel and confirm, a retry after partial work,
+token revocation during lag, creates racing cancels, and read-only replicas
+after a restart.
+
+### Follow-up
+
+Codex then reviewed the fixes themselves and reported nine more points, some of
+them caused by the fixes. All were accepted:
+
+- `?cursor[]=x` crashed the new cursor check. It is now a `422`.
+- The warning about an unreachable replica could contain query values. It now
+  holds only the connection name and the error code.
+- An exported `suites` variable could silently skip the outage tests, and two
+  runs could take the same lock.
+- `bin/negative-controls` still migrated before approval, and exported test
+  credentials could reach a new dev database.
+- Laravel's own connection was not approved in tests that boot Laravel.
+- `bin/setup` was unsafe when run twice at once, and one lag assertion could
+  still name the wrong replica.
+
+The first test for the log problem passed on the old code too, so it proved
+nothing. It was replaced by one that fails there (`1d98800`). These last fixes
+have not been reviewed again.
+
 ## Questions worth asking in review
 
 - Is `409` right for repeating a cancel, or should it return `200`?
@@ -77,7 +147,9 @@ Known limitations are listed in the [README](../README.md#limitations).
 
 ## Receipts
 
-- [Final run](receipts/run-20261228T145429Z-ee7d07) on commit `0100c52`. Later
-  commits change only `bin/setup` and documentation.
-- [Negative controls](receipts/negative-20261228T145505Z-d4dfa8) on the same
-  commit. The failing output in there is intended.
+- [Final run](receipts/run-20261228T153306Z-4526d4) on commit `1d98800`. Later commits change only
+  documentation.
+- [Negative controls](receipts/negative-20261228T153341Z-d87b05) on the same commit. The failing output in
+  there is intended.
+- Receipts of the version Codex first reviewed are in the Git history, under
+  commit `d7d35a6`.

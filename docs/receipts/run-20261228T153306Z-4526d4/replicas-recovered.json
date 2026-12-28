@@ -1,0 +1,28 @@
+{
+    "trace_id": "run-20261228T153306Z-4526d4.test-restarted-replicas-catch-up-and-match-the-primary.f096d91d",
+    "recorded_at": "2026-12-28T15:33:41+00:00",
+    "status": {
+        "db-replica-1": {
+            "io_thread": "Yes",
+            "sql_thread": "Yes",
+            "seconds_behind": 0,
+            "received_gtid": "0-1-7554",
+            "applied_gtid": "0-1-7554"
+        },
+        "db-replica-2": {
+            "io_thread": "Yes",
+            "sql_thread": "Yes",
+            "seconds_behind": 0,
+            "received_gtid": "0-1-7554",
+            "applied_gtid": "0-1-7554"
+        }
+    },
+    "checksums_on_all_three_servers": {
+        "users": 4262558496,
+        "products": 2863253349,
+        "orders": 1803810252,
+        "order_items": 1198173832,
+        "stock_movements": 1216330955,
+        "idempotency_keys": 2060469288
+    }
+}

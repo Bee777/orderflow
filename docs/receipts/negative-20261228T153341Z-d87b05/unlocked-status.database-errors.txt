@@ -1,0 +1,1 @@
+  57 SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry '2437-1871-release' for key 'stock_movements_ord

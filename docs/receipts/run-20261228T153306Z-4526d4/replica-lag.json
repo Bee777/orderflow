@@ -1,0 +1,250 @@
+{
+    "trace_id": "run-20261228T153306Z-4526d4.test-strong-reads-stay-correct-while-replicas-lag-and-then-conv.ec3d39c4",
+    "recorded_at": "2026-12-28T15:33:26+00:00",
+    "created": {
+        "data": {
+            "id": "01MAYMHYCNNGZX42VZSPYASXFY",
+            "status": "pending",
+            "total_cents": 2000,
+            "items": [
+                {
+                    "product_id": 1817,
+                    "quantity": 2,
+                    "unit_price_cents": 1000
+                }
+            ],
+            "created_at": "2026-12-28T15:33:26Z",
+            "confirmed_at": null,
+            "cancelled_at": null
+        }
+    },
+    "strong_read": {
+        "data": {
+            "id": "01MAYMHYCNNGZX42VZSPYASXFY",
+            "status": "pending",
+            "total_cents": 2000,
+            "items": [
+                {
+                    "product_id": 1817,
+                    "quantity": 2,
+                    "unit_price_cents": 1000
+                }
+            ],
+            "created_at": "2026-12-28T15:33:26Z",
+            "confirmed_at": null,
+            "cancelled_at": null
+        },
+        "meta": {
+            "consistency": "strong",
+            "source": "primary",
+            "may_be_stale": false
+        }
+    },
+    "stale_reads": {
+        "list": {
+            "db-replica-1": {
+                "data": [],
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true,
+                    "next_cursor": null
+                }
+            },
+            "db-replica-2": {
+                "data": [],
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true,
+                    "next_cursor": null
+                }
+            }
+        },
+        "show": {
+            "db-replica-1": {
+                "error": {
+                    "code": "order_not_found",
+                    "message": "No such order."
+                },
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true
+                }
+            },
+            "db-replica-2": {
+                "error": {
+                    "code": "order_not_found",
+                    "message": "No such order."
+                },
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true
+                }
+            }
+        },
+        "stock": {
+            "db-replica-2": {
+                "data": {
+                    "id": 1817,
+                    "sku": "T-572cb3d0c776d37b",
+                    "name": "Synthetic product",
+                    "price_cents": 1000,
+                    "stock": 5
+                },
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true
+                }
+            },
+            "db-replica-1": {
+                "data": {
+                    "id": 1817,
+                    "sku": "T-572cb3d0c776d37b",
+                    "name": "Synthetic product",
+                    "price_cents": 1000,
+                    "stock": 5
+                },
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true
+                }
+            }
+        },
+        "new product": {
+            "db-replica-1": {
+                "error": {
+                    "code": "product_not_found",
+                    "message": "No such product."
+                },
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true
+                }
+            },
+            "db-replica-2": {
+                "error": {
+                    "code": "product_not_found",
+                    "message": "No such product."
+                },
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true
+                }
+            }
+        },
+        "newest product": {
+            "db-replica-1": {
+                "data": [
+                    {
+                        "id": 1817,
+                        "sku": "T-572cb3d0c776d37b",
+                        "name": "Synthetic product",
+                        "price_cents": 1000,
+                        "stock": 5
+                    }
+                ],
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true,
+                    "next_cursor": "eyJpZCI6MTgxNywiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ"
+                }
+            },
+            "db-replica-2": {
+                "data": [
+                    {
+                        "id": 1817,
+                        "sku": "T-572cb3d0c776d37b",
+                        "name": "Synthetic product",
+                        "price_cents": 1000,
+                        "stock": 5
+                    }
+                ],
+                "meta": {
+                    "consistency": "eventual",
+                    "source": "replica",
+                    "may_be_stale": true,
+                    "next_cursor": "eyJpZCI6MTgxNywiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ"
+                }
+            }
+        }
+    },
+    "status_while_paused": {
+        "db-primary": {
+            "written_gtid": "0-1-7536"
+        },
+        "db-replica-1": {
+            "io_thread": "Yes",
+            "sql_thread": "No",
+            "seconds_behind": null,
+            "received_gtid": "0-1-7536",
+            "applied_gtid": "0-1-7534"
+        },
+        "db-replica-2": {
+            "io_thread": "Yes",
+            "sql_thread": "No",
+            "seconds_behind": null,
+            "received_gtid": "0-1-7536",
+            "applied_gtid": "0-1-7534"
+        }
+    },
+    "status_after_resume": {
+        "db-primary": {
+            "written_gtid": "0-1-7536"
+        },
+        "db-replica-1": {
+            "io_thread": "Yes",
+            "sql_thread": "Yes",
+            "seconds_behind": 0,
+            "received_gtid": "0-1-7536",
+            "applied_gtid": "0-1-7536"
+        },
+        "db-replica-2": {
+            "io_thread": "Yes",
+            "sql_thread": "Yes",
+            "seconds_behind": 0,
+            "received_gtid": "0-1-7536",
+            "applied_gtid": "0-1-7536"
+        }
+    },
+    "eventual_read_after_resume": {
+        "data": [
+            {
+                "id": "01MAYMHYCNNGZX42VZSPYASXFY",
+                "status": "pending",
+                "total_cents": 2000,
+                "items": [
+                    {
+                        "product_id": 1817,
+                        "quantity": 2,
+                        "unit_price_cents": 1000
+                    }
+                ],
+                "created_at": "2026-12-28T15:33:26Z",
+                "confirmed_at": null,
+                "cancelled_at": null
+            }
+        ],
+        "meta": {
+            "consistency": "eventual",
+            "source": "replica",
+            "may_be_stale": true,
+            "next_cursor": null
+        }
+    },
+    "checksums_on_all_three_servers": {
+        "users": 2937431931,
+        "products": 2655430668,
+        "orders": 4268553621,
+        "order_items": 3071765979,
+        "stock_movements": 3125687680,
+        "idempotency_keys": 3171277522
+    }
+}
