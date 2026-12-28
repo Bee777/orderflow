@@ -75,6 +75,17 @@ final class OrderLifecycleTest extends TestCase
         $this->assertSame(1, $this->stock($product));
     }
 
+    public function test_a_cancelled_order_is_final(): void
+    {
+        [$customer, $staff, $product] = [$this->customer(), $this->staff(), $this->product(stock: 3)];
+        $id = $this->placeOrder($customer, [$product => 2])->json('data.id');
+        $this->httpPost($customer, "/api/orders/{$id}/cancel");
+
+        $this->assertSame([409, 'invalid_transition'], $this->failure($this->httpPost($staff, "/api/orders/{$id}/confirm")));
+        $this->assertSame([409, 'invalid_transition'], $this->failure($this->httpPost($customer, "/api/orders/{$id}/cancel")));
+        $this->assertSame(3, $this->stock($product));
+    }
+
     public function test_customers_cannot_see_or_change_each_others_orders(): void
     {
         [$owner, $stranger, $staff, $product] = [$this->customer(), $this->customer(), $this->staff(), $this->product(stock: 5)];
@@ -136,10 +147,91 @@ final class OrderLifecycleTest extends TestCase
             'negative quantity' => [$item(1, -1), 'items.0.quantity'],
             'fractional quantity' => [$item(1, 1.5), 'items.0.quantity'],
             'huge quantity' => [$item(1, 1001), 'items.0.quantity'],
+            'almost an integer' => [$item(1, 1.9999999999999998), 'items.0.quantity'],
+            'whole number written as a fraction' => [$item(1, 2.0), 'items.0.quantity'],
+            'boolean quantity' => [$item(1, true), 'items.0.quantity'],
+            'boolean product' => [$item(true, 1), 'items.0.product_id'],
+            'number written as text' => [$item(1, '1'), 'items.0.quantity'],
             'text product' => [$item('abc', 1), 'items.0.product_id'],
             'unexpected field' => [['items' => [['product_id' => 1, 'quantity' => 1, 'unit_price_cents' => 1]]], 'items.0'],
-            'repeated product' => [['items' => [['product_id' => 1, 'quantity' => 1], ['product_id' => '1', 'quantity' => 2]]], 'items.0.product_id'],
+            'repeated product' => [['items' => [['product_id' => 1, 'quantity' => 1], ['product_id' => 1, 'quantity' => 2]]], 'items.0.product_id'],
         ];
+    }
+
+    /** A fraction must not be rounded for one check and cut off for the next. */
+    public function test_a_fractional_product_id_cannot_overwrite_another_line(): void
+    {
+        $product = $this->product(stock: 10);
+        $items = [['product_id' => $product, 'quantity' => 5], ['product_id' => $product + 0.9999999999998, 'quantity' => 1]];
+
+        $response = HttpClient::send($this->request($this->customer(), 'POST', '/api/orders', ['items' => $items], ['Idempotency-Key' => 'k']));
+
+        $this->assertSame([422, 'validation_failed'], $this->failure($response));
+        $this->assertSame(10, $this->stock($product));
+    }
+
+    #[DataProvider('invalidBodies')]
+    public function test_only_the_json_body_can_define_an_order(string $body): void
+    {
+        $product = $this->product(stock: 10);
+        $request = $this->request($this->customer(), 'POST', "/api/orders?items[0][product_id]={$product}&items[0][quantity]=3");
+
+        $response = HttpClient::send(new ApiRequest($request->method, $request->path, [...$request->headers, 'Idempotency-Key' => 'k'], rawBody: $body));
+
+        $this->assertSame([422, 'validation_failed'], $this->failure($response));
+        $this->assertSame(10, $this->stock($product));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function invalidBodies(): array
+    {
+        return ['malformed' => ['{'], 'empty' => [''], 'null' => ['null'], 'number' => ['5'], 'list' => ['[]'], 'form data' => ['items[0][quantity]=1']];
+    }
+
+    #[DataProvider('invalidCursors')]
+    public function test_an_invalid_cursor_is_rejected(string $cursor): void
+    {
+        $customer = $this->customer();
+
+        foreach (['/api/orders', '/api/products'] as $path) {
+            $response = $this->httpGet($customer, "{$path}?cursor=".rawurlencode($cursor));
+            $this->assertSame([422, 'validation_failed'], $this->failure($response), $path);
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function invalidCursors(): array
+    {
+        $encode = fn (mixed $value) => base64_encode(json_encode($value, JSON_THROW_ON_ERROR));
+
+        return [
+            'not base64' => ['%%%'],
+            'not json' => [base64_encode('garbage')],
+            'no id' => [$encode(['_pointsToNextItems' => true])],
+            'no direction' => [$encode(['id' => 5])],
+            'id is a list' => [$encode(['id' => [1], '_pointsToNextItems' => true])],
+            'id is text' => [$encode(['id' => '1 OR 1=1', '_pointsToNextItems' => true])],
+            'id is negative' => [$encode(['id' => -1, '_pointsToNextItems' => true])],
+            'extra column' => [$encode(['id' => 1, 'user_id' => 1, '_pointsToNextItems' => true])],
+        ];
+    }
+
+    public function test_impossible_product_ids_are_simply_not_found(): void
+    {
+        $customer = $this->customer();
+
+        foreach (['0', '9223372036854775807', '9223372036854775808', str_repeat('9', 100)] as $id) {
+            $this->assertSame(404, $this->httpGet($customer, "/api/products/{$id}")->status, $id);
+        }
+    }
+
+    public function test_an_oversized_body_gets_the_documented_error_shape(): void
+    {
+        $request = $this->request($this->customer(), 'POST', '/api/orders');
+        $response = HttpClient::send(new ApiRequest($request->method, $request->path, $request->headers, rawBody: str_repeat('x', 70_000)));
+
+        $this->assertSame([413, 'content_too_large'], $this->failure($response));
+        $this->assertSame('application/json', $response->header('Content-Type'));
     }
 
     public function test_an_unknown_product_is_rejected_without_side_effects(): void
@@ -176,16 +268,17 @@ final class OrderLifecycleTest extends TestCase
         $ids = array_map(fn () => $this->placeOrder($customer, [$product => 1])->json('data.id'), range(1, 5));
         Cluster::waitForReplicas();
 
-        $seen = [];
-        $cursor = '';
+        $pages = [];
+        $cursor = null;
 
-        do {
-            $page = $this->httpGet($customer, '/api/orders?per_page=2'.($cursor ? "&cursor={$cursor}" : ''));
-            $seen = [...$seen, ...array_column($page->json('data'), 'id')];
+        for ($request = 1; $request <= 3; $request++) {
+            $page = $this->httpGet($customer, '/api/orders?per_page=2'.($cursor === null ? '' : "&cursor={$cursor}"));
+            $pages[] = array_column($page->json('data'), 'id');
             $cursor = $page->json('meta.next_cursor');
-        } while ($cursor !== null && count($seen) < 10);
+            $this->assertSame($request === 3, $cursor === null, 'Only the last page has no next cursor.');
+        }
 
-        $this->assertSame(array_reverse($ids), $seen);
+        $this->assertSame(array_chunk(array_reverse($ids), 2), $pages);
     }
 
     public function test_read_options_are_validated(): void

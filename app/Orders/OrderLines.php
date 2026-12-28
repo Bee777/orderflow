@@ -8,13 +8,13 @@ final readonly class OrderLines
     /** @param array<int, int> $quantities product id => quantity, ascending by product id */
     private function __construct(public array $quantities) {}
 
-    /** @param list<array{product_id: int|string, quantity: int|string}> $items validated, without repeated products */
+    /** @param list<array{product_id: int, quantity: int}> $items validated, without repeated products */
     public static function fromItems(array $items): self
     {
         $quantities = [];
 
         foreach ($items as $item) {
-            $quantities[(int) $item['product_id']] = (int) $item['quantity'];
+            $quantities[$item['product_id']] = $item['quantity'];
         }
 
         ksort($quantities);

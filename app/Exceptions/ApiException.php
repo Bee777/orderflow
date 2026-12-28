@@ -94,6 +94,12 @@ final class ApiException extends RuntimeException implements ShouldntReport
         return new self($e->getStatusCode(), Str::snake(strtolower($text)), "{$text}.", headers: $e->getHeaders());
     }
 
+    /** Hides the cause from the client. The original exception is still logged. */
+    public static function internal(): self
+    {
+        return new self(500, 'internal_error', 'Something went wrong on our side.');
+    }
+
     public function render(): JsonResponse
     {
         $body = ['error' => ['code' => $this->errorCode, 'message' => $this->getMessage()]];

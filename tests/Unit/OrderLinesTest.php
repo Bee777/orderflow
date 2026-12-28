@@ -10,7 +10,7 @@ final class OrderLinesTest extends TestCase
     public function test_equivalent_payloads_have_the_same_fingerprint(): void
     {
         $a = OrderLines::fromItems([['product_id' => 7, 'quantity' => 2], ['product_id' => 10, 'quantity' => 1]]);
-        $b = OrderLines::fromItems([['quantity' => '1', 'product_id' => '10'], ['quantity' => '2', 'product_id' => '7']]);
+        $b = OrderLines::fromItems([['quantity' => 1, 'product_id' => 10], ['quantity' => 2, 'product_id' => 7]]);
 
         $this->assertSame($a->fingerprint(), $b->fingerprint());
         $this->assertSame([7, 10], $b->productIds());

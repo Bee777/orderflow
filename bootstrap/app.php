@@ -30,4 +30,5 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (AuthenticationException $e) => ApiException::unauthenticated()->render());
         $exceptions->render(fn (ValidationException $e) => ApiException::validationFailed($e->errors())->render());
         $exceptions->render(fn (HttpExceptionInterface $e) => ApiException::http($e)->render());
+        $exceptions->render(fn (Throwable $e) => config('app.debug') ? null : ApiException::internal()->render());
     })->create();
