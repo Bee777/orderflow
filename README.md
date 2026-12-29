@@ -114,8 +114,11 @@ Errors look like `{"error": {"code": "...", "message": "...", "details": ...}}`.
 | 500 | `internal_error` | Unexpected failure. The cause is only in the log |
 | 503 | `busy` | Retries used up, nothing written. Safe to retry with the same key |
 
-Repeating a cancel returns `409`, not `200`, so a client can tell whether its
-own request restored the stock.
+Repeating a cancel returns `409`, not `200`, because the order is no longer
+pending. The `409` does not say whose request restored the stock. If the
+response to a cancel is lost and the retry gets a `409`, the first attempt may
+have succeeded, or another request may have changed the order. The client should
+then fetch the order with `GET /api/orders/{id}` to see its current status.
 
 ## How concurrent requests stay correct
 

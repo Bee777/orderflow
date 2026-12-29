@@ -146,8 +146,19 @@ application and three small ones in the scripts, fixed in `f198db2`:
   created nothing.
 - `bin/negative-controls` left a temporary folder behind when approval failed.
 
-Each was shown to fail before the fix and pass after it. `f198db2` itself, which
-changes only three scripts, has not been reviewed again.
+Each was shown to fail before the fix and pass after it. `f198db2` itself changes
+only three scripts and was not part of that round.
+
+### Final review
+
+An independent review of `8ebbec6` left two findings, both fixed:
+
+- The README said a `409` for a repeated cancel tells a client whether its own
+  request restored the stock. It does not, if the first response was lost. The
+  README now says so and tells the client to fetch the order.
+- `bin/setup` left a partial credential file behind when `openssl` or a write
+  failed. It now removes the file on every exit. `tests/setup-check.sh` fails on
+  the old script and is part of `bin/test`.
 
 ## What the owner decided
 
@@ -156,7 +167,7 @@ code change.
 
 | Question | Decision |
 | --- | --- |
-| Should repeating a cancel return `409` or `200`? | Keep `409`. The request cannot be processed, and this is a business rule |
+| Should repeating a cancel return `409` or `200`? | Keep `409`. The request cannot be processed, and this is a business rule. It does not say which request restored the stock, so a client that lost a response should fetch the order |
 | Should reads fall back to the primary when all replicas are down? | Yes. It keeps reads working, at the cost of more load on the primary |
 | Should a replay return the original response, even if the order was cancelled since? | Yes. `Idempotency-Replayed: true` tells the client that the request is a duplicate. It can then read the order to see its current status before going on |
 | Are five attempts without a pause enough? | Yes, for this project. Limits for a larger system belong in the API gateway and the application together |
@@ -169,8 +180,9 @@ Known limitations are listed in the [README](../README.md#limitations).
 
 ## Receipts
 
-- [Final run](receipts/run-20261228T154702Z-265a34) on commit `f198db2`. Later commits change only
-  documentation.
+- [Final run](receipts/run-20261228T154702Z-265a34) on commit `f198db2`. Later commits change
+  documentation, `bin/setup` and its check, but not the application or its
+  PHPUnit tests.
 - [Negative controls](receipts/negative-20261228T154752Z-f47749) on the same commit. The failing output in
   there is intended.
 - Receipts of the version Codex first reviewed are in the Git history, under

@@ -30,7 +30,8 @@ echo "== build and start"
 build_images
 start_stack
 
-echo "== static checks and safety guard"
+echo "== static checks, safety guard and failed setup"
+tests/setup-check.sh >"$receipts/setup.txt" 2>&1 & setup=$!
 in_tests tests vendor/bin/pint --test >"$receipts/pint.txt" 2>&1 & pint=$!
 in_tests tests vendor/bin/phpstan analyse --no-progress --memory-limit=1G >"$receipts/phpstan.txt" 2>&1 & phpstan=$!
 unit="vendor/bin/phpunit --testsuite unit"
@@ -47,7 +48,8 @@ wait $guard1
 wait $guard2
 wait $guard3
 wait $guard4
-echo "pint, phpstan and guard: OK"
+wait $setup || { cat "$receipts/setup.txt"; exit 1; }
+echo "pint, phpstan, guard and setup: OK"
 
 suite main unit,feature,concurrency,replication
 

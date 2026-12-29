@@ -6,6 +6,10 @@ cd "$(dirname "$0")/.."
 umask 077
 mkdir -p docker/env # not in git: it only ever holds ignored files
 
+# On every exit, so a failure leaves no half-written credentials behind.
+draft=
+trap '[ -z "$draft" ] || rm -f "$draft"' EXIT
+
 # Assign before use: a failure inside echo "$(...)" would go unnoticed.
 secret() {
     local value
@@ -16,7 +20,7 @@ secret() {
 
 write_env() {
     local name=$1 app_env=$2 port=$3 database=$4
-    local file="docker/env/$name.env" draft value key account
+    local file="docker/env/$name.env" value key account
     if [ -e "$file" ]; then echo "keeping existing $file"; return; fi
 
     value=$(openssl rand -base64 32)
@@ -48,6 +52,7 @@ END
     local linked=yes
     ln "$draft" "$file" 2>/dev/null || linked=no
     rm -f "$draft"
+    draft=
     if [ "$linked" = yes ]; then
         echo "created $file"
     elif [ -f "$file" ]; then
