@@ -2,9 +2,10 @@
 
 The code, tests and documentation in this repository were written by an AI
 assistant, Claude Code, on 28 December 2026, from a written specification.
-OpenAI Codex then reviewed them, and Claude Code fixed the findings. No person
-has reviewed them yet. This file says where to look, what went wrong while
-building, what the review found, and what is still weak.
+OpenAI Codex then reviewed them, and Claude Code fixed the findings. The owner
+reviewed the key files on 29 December 2026 and accepted them. This file says
+where to look, what went wrong while building, what the reviews found and
+decided, and what is still weak.
 
 ## Where to look first
 
@@ -148,14 +149,21 @@ application and three small ones in the scripts, fixed in `f198db2`:
 Each was shown to fail before the fix and pass after it. `f198db2` itself, which
 changes only three scripts, has not been reviewed again.
 
-## Questions worth asking in review
+## What the owner decided
 
-- Is `409` right for repeating a cancel, or should it return `200`?
-- Is falling back to the primary right when all replicas are down? It keeps
-  reads working but moves their load to the primary.
-- A replay returns the original response, even if the order was cancelled
-  since. Is that what clients expect?
-- Five attempts without a pause between them: enough for the expected load?
+These questions were open until the owner's review. None of the answers needed a
+code change.
+
+| Question | Decision |
+| --- | --- |
+| Should repeating a cancel return `409` or `200`? | Keep `409`. The request cannot be processed, and this is a business rule |
+| Should reads fall back to the primary when all replicas are down? | Yes. It keeps reads working, at the cost of more load on the primary |
+| Should a replay return the original response, even if the order was cancelled since? | Yes. `Idempotency-Replayed: true` tells the client that the request is a duplicate. It can then read the order to see its current status before going on |
+| Are five attempts without a pause enough? | Yes, for this project. Limits for a larger system belong in the API gateway and the application together |
+
+Ideas for a much larger system, not built here: limit how many reads may fall
+back to the primary, and put a queue in front of order creation, so that the
+customer is told the order is waiting to be processed.
 
 Known limitations are listed in the [README](../README.md#limitations).
 
